@@ -1,32 +1,35 @@
 # NReader — Project Handoff & Architecture Context
 
-This project is a lightweight, universal, browser-based `.epub` and `.txt` novel reader and live editor built to run smoothly across Windows PC, Mac, Android, and iPhone with minimal RAM usage.
+Created by **Demonic-arror** · MIT License (`LICENSE`).
+
+This project is a lightweight, universal, zero-backend, local-first `.epub` and `.txt` novel reader and live editor built to run smoothly across Windows PC, Mac, Android, and iPhone with minimal RAM usage.
 
 ## Core Architecture (Single-File App: `index.html`)
-- **Zero-backend, local-first:** Uses `JSZip` (CDN) for `.epub` parsing/repacking and `IndexedDB` (`NovelLiveDB_v1`, legacy DB name kept for backward compatibility; prefs key `novellive_prefs_v1`) with an in-memory fallback for storing imported novels, word rules, paragraph edits, and reading progress locally in the browser.
+- **Zero-backend, local-first:** Uses `JSZip` (CDN) for `.epub` parsing/repacking, `IndexedDB` (`NovelLiveDB_v1`, legacy DB name kept for backward compatibility) with an in-memory fallback for imported novels, `localStorage` (`novellive_prefs_v1`) for display preferences, and `localStorage` (`nreader_global_rules_v1`) for library-wide **`All Novels`** word rules.
+- **Library Homepage (default on launch, `#library-view`):**
+  - Clean responsive poster-cover grid (3 columns mobile, up to 6 desktop), search by title/author/genre, sort (`recent`, `title`, `progress`, `chapters`), unread/remaining badges, `FULL`/`DONE` tags, quick `⋮` menu, resume pill, and drag-and-drop multi-file import.
+- **Novel Detail Page (`#detail-view`):**
+  - Opens when tapping any cover: centered cover (tap to change), title, author, multi-genre `<dc:subject>` tags, status (`Ongoing`/`Completed`/`Hiatus`), `Info` / `Chapters` / `Rules` underline tabs, editable description/synopsis (`<dc:description>` stripped safely via `DOMParser`), and sticky bottom action bar (`Cover` / `Continue Reading` / `Edit Info`).
+- **Automatic EPUB Covers & Custom Cover Picker:**
+  - `findEpubCoverEntry` checks EPUB 3 `properties="cover-image"`, EPUB 2 `<meta name="cover">`, cover XHTML `<img>`/`<svg><image>`, and `cover.*` fallback.
+  - Compresses covers on-device via `<canvas>` (max `360×540` JPEG `0.78`) and backfills already-imported EPUBs once on load (`coverAutoChecked`).
+  - Supports **No Background** (default when no cover exists), **Upload Image**, 6 **Solid Color** swatches, and **Use EPUB Cover**.
+- **Exact Reading Progress Save & Resume:**
+  - Tracks `chapterIndex`, `paragraphIndex`, and `scrollRatio` (debounced on scroll + immediate flush on `visibilitychange`, `pagehide`, switching books, or opening Library).
 - **Sliding-Window Live Engine (`SlidingEngine`):**
-  - Keeps original chapters untouched and applies `paragraphEdits` + `rules` non-destructively.
-  - Opening or jumping to any chapter `N` (e.g., skipping from Ch 1 to Ch 10) processes **Chapter `N`** immediately and pre-caches **`N+1` and `N+2`** in the background.
-  - Cached chapters are keyed by `rulesVersion` and per-chapter edit timestamps so revisiting unchanged chapters is instant.
-- **Live Word Rules (`applyRulesToString`):**
-  - Supports **multiple variations per rule** (`+ Variation`, stored in `rule.finds[]`, matched longest-first so full names match before shorter spellings).
-  - Supports whole-word and match-case flags.
-  - **Smart Guard:** Prevents double-replacement (e.g., changing `Nihit` -> `Nihit San` won't turn an existing `"Nihit san"` into `"Nihit san san"`).
-  - Replaced words are wrapped in clickable spans (`data-rule-id`), so tapping any changed word opens that exact rule for editing—even when highlights are turned off.
-- **Full Paragraph Editing:**
-  - Distraction-free reading by default (pencil icons hidden).
-  - **Edit Paragraphs: ON/OFF** toggle in Settings (`Aa`) enables tap-to-edit on any paragraph with a sticky banner and **Done** button.
-  - Already-edited paragraphs (marked with a left accent border) can be tapped anytime to re-edit or reset to original.
-- **Library View:**
-  - Full-page bookshelf (`#library-view`) accessible from the top bar.
-  - Supports importing multiple `.epub` / `.txt` files at once, searching by title/author, sorting (`recent`, `title`, `progress`, `chapters`), renaming title/author, and deleting novels.
-- **Display & Settings (`Aa`):**
-  - Themes: Light, Sepia, Dark + **lightweight custom hex background input** (e.g., `000` for pure black) that clears preset theme outlines and auto-adjusts surface, text, border, and accent contrast.
-  - Fonts: Book Serif, Palatino, Clean Sans, **Nunito**, Monospace.
-  - Font Size (`14px`–`28px`) and Line Height (`1.3`–`2.3`) sliders trigger a **transparent live preview** so the user sees the novel text behind the modal while adjusting.
-  - Toggles for **Highlight replaced words** and **Bottom replace bar on text select** (docked at the bottom of the screen to avoid overlapping iOS Safari's native Copy/Look Up/Translate menu).
-- **One-Pass Export & Cross-Device Backup:**
-  - Exports updated `.epub` (patching original EPUB XHTML text nodes safely in-place, or generating a clean EPUB 3 from `.txt`), updated `.txt`, and lightweight `.json` sync backups (`app: 'NReader'`, still accepts legacy `'NovelLive'` backups on import; includes `rules`, `paragraphEdits`, `progress`, `readerPrefs`).
+  - Keeps original chapters untouched and applies `paragraphEdits` + `getEffectiveRules(book)` non-destructively.
+  - Processes Chapter `N` immediately and pre-caches `N+1` and `N+2` in the background; keyed by `rulesVersion`, `globalRulesVersion`, and per-chapter edit timestamps.
+- **Live Word Rules (`This Novel Only` / `All Novels`):**
+  - Multi-variation matching (`+ Variation`, `rule.finds[]`, longest-first), whole-word/match-case flags, **Smart Guard** (no double-replacement), clickable replaced words even when highlights are off, and an iOS-style scope toggle (`This Novel Only` ↔ `All Novels`).
+- **Full Paragraph Editing & Non-Destructive Delete:**
+  - Distraction-free reading by default; **Edit Paragraphs: ON/OFF** toggle in Settings enables tap-to-edit with **Delete** (hidden while reading, compact restore row when editing) and **Reset**.
+- **Display, Settings & Mobile Ergonomics:**
+  - Settings gear icon in both Library and Reader top bars; hides reader-only **Edit Novel** tools on Library/Detail views.
+  - `MutationObserver`-driven `body.modal-open` scroll & touch-bleed lock (`pointer-events: none` on background views, backdrop `touchmove` lock, `overscroll-behavior: contain`, `max-h-[85dvh]`, safe-area padding).
+  - Light, Sepia, Dark + custom hex background input, 5 fonts (incl. Nunito), live transparent slider preview, and bottom replace bar on text select.
+- **Export, Backup & PWA:**
+  - In-place `.epub` export (patches XHTML text nodes & removes deleted paragraphs), `.txt` export, and `.json` sync backups (`app: 'NReader'`, accepts legacy `'NovelLive'` backups; includes `rules`, `globalRules`, `paragraphEdits`, `progress`, `cover`, metadata, `readerPrefs`).
+  - Installable PWA (`manifest.json`, `icons/`, `sw.js` offline shell cache).
 
 ## Coding Preferences
 - Keep the app lightweight (low RAM, no heavy frameworks/build bloat unless requested).
