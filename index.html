@@ -2174,8 +2174,10 @@ ${spineItems.join('\n')}
           clearTimeout(typoPreviewTimer);
           typoPreviewTimer = null;
         }
-        el.modalTypoWrap.classList.toggle('preview-transparent', Boolean(active));
-        if (active && autoRestoreMs > 0) {
+        // Only fade the Settings modal while actively reading a novel
+        const shouldFade = Boolean(active) && State.activeView === 'reader';
+        el.modalTypoWrap.classList.toggle('preview-transparent', shouldFade);
+        if (shouldFade && autoRestoreMs > 0) {
           typoPreviewTimer = setTimeout(() => {
             el.modalTypoWrap.classList.remove('preview-transparent');
           }, autoRestoreMs);
@@ -3848,7 +3850,6 @@ ${spineItems.join('\n')}
         State.prefs.customBg = hex;
         Storage.savePrefs(State.prefs);
         applyTypographyPrefs();
-        setTypoTransparentPreview(true, 900);
         showToast(`Background set to ${hex}`);
       }
 
@@ -3871,7 +3872,6 @@ ${spineItems.join('\n')}
           State.prefs.fontFamily = btn.getAttribute('data-font-choice');
           Storage.savePrefs(State.prefs);
           applyTypographyPrefs();
-          setTypoTransparentPreview(true, 950);
         });
       });
 
