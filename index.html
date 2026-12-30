@@ -148,6 +148,47 @@
       touch-action: pan-y;
     }
 
+    /* Clean pill toggle switch for This Novel Only / All Novels */
+    .nr-switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .nr-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .nr-switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #6b7280;
+      opacity: 0.45;
+      transition: background-color 0.18s ease, opacity 0.18s ease;
+    }
+    .nr-switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background-color: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      transition: transform 0.18s ease;
+    }
+    .nr-switch input:checked ~ .nr-switch-track {
+      background-color: #3b82f6;
+      opacity: 1;
+    }
+    .nr-switch input:checked ~ .nr-switch-thumb {
+      transform: translateX(18px);
+    }
+
     /* Transparent live-preview mode while tuning font/size/line-height */
     #modal-typo-wrap .typo-card {
       transition: opacity 0.18s ease, background-color 0.18s ease;
@@ -551,6 +592,18 @@
             </button>
           </div>
         </div>
+        <!-- Scope Toggle: This Novel Only <-> All Novels -->
+        <label for="input-rule-all-novels" class="flex items-center gap-3 pt-2 border-t bdr cursor-pointer select-none">
+          <span class="nr-switch">
+            <input id="input-rule-all-novels" type="checkbox" />
+            <span class="nr-switch-track"></span>
+            <span class="nr-switch-thumb"></span>
+          </span>
+          <span class="flex flex-col min-w-0">
+            <span id="label-rule-scope-title" class="text-xs font-semibold">This Novel Only</span>
+            <span id="label-rule-scope-desc" class="text-[11px] muted">This term will only apply to this novel.</span>
+          </span>
+        </label>
         <div class="text-[11px] muted">
           Smart guard on: changing <strong>Nihit</strong> → <strong>Nihit San</strong> won't turn an existing "Nihit san" into "Nihit san san".
         </div>
@@ -812,6 +865,7 @@
       const DB_NAME = 'NovelLiveDB_v1';
       const STORE_BOOKS = 'books';
       const PREFS_KEY = 'novellive_prefs_v1';
+      const GLOBAL_RULES_KEY = 'nreader_global_rules_v1';
 
       const Storage = {
         db: null,
@@ -905,6 +959,25 @@
         savePrefs(prefs) {
           try {
             localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+          } catch {
+            // Ignore in restricted environments
+          }
+        },
+
+        loadGlobalRules() {
+          try {
+            const raw = localStorage.getItem(GLOBAL_RULES_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        },
+
+        saveGlobalRules(rules) {
+          try {
+            localStorage.setItem(GLOBAL_RULES_KEY, JSON.stringify(Array.isArray(rules) ? rules : []));
           } catch {
             // Ignore in restricted environments
           }
@@ -1186,17 +1259,32 @@
           if (!ch) return null;
           const key = `${book.id}:${chIdx}`;
           const editSig = this.getChapterEditSignature(book, chIdx);
+          const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
           const cached = this.cache.get(key);
-          if (cached && cached.version === book.rulesVersion && cached.editSig === editSig) {
+          if (cached && cached.version === versionKey && cached.editSig === editSig) {
             return cached;
           }
 
+          const effectiveRules = getEffectiveRules(book);
           let totalHits = 0;
           const items = ch.paragraphs.map((rawPara, pIdx) => {
             const editKey = `${chIdx}:${pIdx}`;
             const editObj = book.paragraphEdits && book.paragraphEdits[editKey];
+            const isDeleted = Boolean(editObj && editObj.deleted);
+            if (isDeleted) {
+              return {
+                pIdx,
+                rawText: rawPara,
+                baseText: rawPara,
+                renderedText: '',
+                renderedHtml: '',
+                hits: 0,
+                isEdited: false,
+                isDeleted: true
+              };
+            }
             const baseText = editObj ? editObj.text : rawPara;
-            const res = applyRulesToString(baseText, book.rules, true);
+            const res = applyRulesToString(baseText, effectiveRules, true);
             totalHits += res.hits;
             return {
               pIdx,
@@ -1205,12 +1293,13 @@
               renderedText: res.text,
               renderedHtml: res.html,
               hits: res.hits,
-              isEdited: Boolean(editObj)
+              isEdited: Boolean(editObj),
+              isDeleted: false
             };
           });
 
           const entry = {
-            version: book.rulesVersion,
+            version: versionKey,
             editSig,
             items,
             totalHits
@@ -1618,7 +1707,7 @@
         }
         const body = doc.body || doc.documentElement;
 
-        // 1. Apply any full paragraph edits first (aligned with extracted block elements)
+        // 1. Apply any full paragraph edits/deletions first (aligned with extracted block elements)
         const blocks = Array.from(body.querySelectorAll('p, blockquote, li')).filter((el) => {
           if (el.closest('nav')) return false;
           return el.textContent.replace(/\s+/g, ' ').trim().length > 0;
@@ -1626,12 +1715,16 @@
 
         blocks.forEach((el, pIdx) => {
           const editObj = book.paragraphEdits && book.paragraphEdits[`${chIdx}:${pIdx}`];
-          if (editObj) {
+          if (!editObj) return;
+          if (editObj.deleted) {
+            el.remove();
+          } else {
             el.textContent = editObj.text;
           }
         });
 
-        // 2. Walk every text node in body and apply global word rules safely (never touches tags/attrs)
+        // 2. Walk every text node in body and apply effective word rules safely (never touches tags/attrs)
+        const effectiveRules = getEffectiveRules(book);
         const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
         const textNodes = [];
         let node;
@@ -1641,7 +1734,7 @@
           }
         }
         for (const tn of textNodes) {
-          const res = applyRulesToString(tn.nodeValue, book.rules, false);
+          const res = applyRulesToString(tn.nodeValue, effectiveRules, false);
           if (res.hits > 0) {
             tn.nodeValue = res.text;
           }
@@ -1710,8 +1803,9 @@ p { margin: 0 0 0.9em 0; text-indent: 1.2em; }`
         for (const ch of book.chapters) {
           const fname = `ch_${String(ch.index + 1).padStart(4, '0')}.xhtml`;
           const processed = SlidingEngine.processChapter(book, ch.index);
-          const safeTitle = escapeHtml(applyRulesToString(ch.title, book.rules, false).text);
+          const safeTitle = escapeHtml(applyRulesToString(ch.title, getEffectiveRules(book), false).text);
           const bodyHtml = processed.items
+            .filter((item) => !item.isDeleted)
             .map((item) => `  <p>${escapeHtml(item.renderedText)}</p>`)
             .join('\n');
 
@@ -1792,8 +1886,8 @@ ${spineItems.join('\n')}
         const parts = [];
         for (const ch of book.chapters) {
           const processed = SlidingEngine.processChapter(book, ch.index);
-          const chTitle = applyRulesToString(ch.title, book.rules, false).text;
-          parts.push(chTitle + '\n\n' + processed.items.map((i) => i.renderedText).join('\n\n'));
+          const chTitle = applyRulesToString(ch.title, getEffectiveRules(book), false).text;
+          parts.push(chTitle + '\n\n' + processed.items.filter((i) => !i.isDeleted).map((i) => i.renderedText).join('\n\n'));
         }
         const blob = new Blob([parts.join('\n\n\n')], { type: 'text/plain;charset=utf-8' });
         triggerDownload(blob, sanitizeFilename(book.title) + '_edited.txt');
@@ -1821,6 +1915,8 @@ ${spineItems.join('\n')}
         books: [],
         activeBook: null,
         prefs: Storage.loadPrefs(),
+        globalRules: Storage.loadGlobalRules(),
+        globalRulesVersion: 1,
         editingParagraphIdx: null,
         selectedWord: '',
         confirmCallback: null,
@@ -1944,6 +2040,9 @@ ${spineItems.join('\n')}
         btnClearBg: document.getElementById('btn-clear-bg'),
         inputRuleWhole: document.getElementById('input-rule-whole'),
         inputRuleCase: document.getElementById('input-rule-case'),
+        inputRuleAllNovels: document.getElementById('input-rule-all-novels'),
+        labelRuleScopeTitle: document.getElementById('label-rule-scope-title'),
+        labelRuleScopeDesc: document.getElementById('label-rule-scope-desc'),
         btnRuleSubmit: document.getElementById('btn-rule-submit'),
         btnRuleCancelEdit: document.getElementById('btn-rule-cancel-edit'),
         rulesList: document.getElementById('rules-list'),
@@ -2136,9 +2235,10 @@ ${spineItems.join('\n')}
         hideSelectionPill();
 
         // Header metadata
+        const effectiveRules = getEffectiveRules(book);
         el.headerBookTitle.textContent = book.title;
         el.headerFormatBadge.textContent = book.format === 'demo' ? 'DEMO' : book.format.toUpperCase();
-        const activeRulesCount = (book.rules || []).filter((r) => r.enabled).length;
+        const activeRulesCount = effectiveRules.filter((r) => r.enabled).length;
         el.rulesCountBadge.textContent = String(activeRulesCount);
 
         // Run sliding-window engine: N immediately, N+1 & N+2 in background
@@ -2151,7 +2251,7 @@ ${spineItems.join('\n')}
         // Chapter header & stats
         const ch = book.chapters[chIdx];
         el.chapterCounterPill.textContent = `Chapter ${chIdx + 1} of ${book.chapters.length}`;
-        const chTitleProcessed = applyRulesToString(ch.title, book.rules, false).text;
+        const chTitleProcessed = applyRulesToString(ch.title, effectiveRules, false).text;
         el.chapterTitle.textContent = chTitleProcessed;
 
         if (entry.totalHits > 0) {
@@ -2177,14 +2277,65 @@ ${spineItems.join('\n')}
         }
       }
 
+      function getEffectiveRules(book) {
+        const local = ((book && book.rules) || []).map((r) => Object.assign({}, r, { scope: 'local' }));
+        const global = (State.globalRules || []).map((r) => Object.assign({}, r, { scope: 'global' }));
+        // Novel-specific rules appear first so they take priority over global rules
+        return local.concat(global);
+      }
+
+      function updateRuleScopeLabel() {
+        const isGlobal = Boolean(el.inputRuleAllNovels.checked);
+        el.labelRuleScopeTitle.textContent = isGlobal ? 'All Novels' : 'This Novel Only';
+        el.labelRuleScopeDesc.textContent = isGlobal
+          ? 'This term will apply to all novels in your library.'
+          : 'This term will only apply to this novel.';
+      }
+
+      function getParagraphEditCounts(book) {
+        let edited = 0;
+        let deleted = 0;
+        Object.values((book && book.paragraphEdits) || {}).forEach((v) => {
+          if (v && v.deleted) deleted++;
+          else if (v) edited++;
+        });
+        return { edited, deleted, total: edited + deleted };
+      }
+
       function renderParagraphs(entry) {
         const highlight = State.prefs.highlightHits;
+        const editOn = Boolean(State.prefs.paragraphEditMode);
         el.chapterContent.innerHTML = '';
 
         for (const item of entry.items) {
+          // Hide deleted paragraphs completely while reading cleanly
+          if (item.isDeleted && !editOn && State.editingParagraphIdx !== item.pIdx) {
+            continue;
+          }
+
           const wrap = document.createElement('div');
           wrap.className = 'para-block' + (item.isEdited ? ' is-edited' : '');
           wrap.dataset.pIdx = String(item.pIdx);
+
+          if (item.isDeleted && State.editingParagraphIdx !== item.pIdx) {
+            const delBar = document.createElement('div');
+            delBar.className = 'px-3 py-2 rounded-xl border border-dashed bdr flex items-center justify-between gap-2 text-xs muted';
+            const lbl = document.createElement('span');
+            lbl.textContent = `Paragraph ${item.pIdx + 1} deleted`;
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.className = 'px-2.5 py-1 rounded-lg border bdr surface text-xs font-semibold hover:opacity-90 shrink-0';
+            restoreBtn.style.color = 'var(--accent)';
+            restoreBtn.textContent = 'Restore';
+            restoreBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              resetParagraphEdit(item.pIdx);
+            });
+            delBar.append(lbl, restoreBtn);
+            wrap.appendChild(delBar);
+            el.chapterContent.appendChild(wrap);
+            continue;
+          }
 
           if (State.editingParagraphIdx === item.pIdx) {
             // Inline Full Paragraph Editor
@@ -2194,7 +2345,7 @@ ${spineItems.join('\n')}
             const label = document.createElement('div');
             label.className = 'text-xs font-semibold flex items-center justify-between';
             label.innerHTML = `<span style="color: var(--accent)">Editing Paragraph ${item.pIdx + 1}</span>
-              <span class="text-[11px] font-normal muted">Global word rules apply on top automatically</span>`;
+              <span class="text-[11px] font-normal muted">Word rules apply on top automatically</span>`;
 
             const textarea = document.createElement('textarea');
             textarea.className = 'w-full p-2.5 rounded-lg border bdr surface text-sm sm:text-base leading-relaxed outline-none focus:ring-2 focus:ring-amber-500';
@@ -2205,11 +2356,22 @@ ${spineItems.join('\n')}
             actions.className = 'flex flex-wrap items-center justify-between gap-2';
 
             const leftBtns = document.createElement('div');
-            if (item.isEdited) {
+            leftBtns.className = 'flex items-center gap-2';
+
+            if (!item.isDeleted) {
+              const btnDelete = document.createElement('button');
+              btnDelete.type = 'button';
+              btnDelete.className = 'px-2.5 py-1.5 rounded-lg border border-red-500/40 text-xs font-semibold text-red-500 hover:bg-red-500/10';
+              btnDelete.textContent = 'Delete';
+              btnDelete.addEventListener('click', () => deleteParagraph(item.pIdx));
+              leftBtns.appendChild(btnDelete);
+            }
+
+            if (item.isEdited || item.isDeleted) {
               const btnReset = document.createElement('button');
               btnReset.type = 'button';
-              btnReset.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:underline';
-              btnReset.textContent = 'Reset to Original';
+              btnReset.className = 'px-2 py-1.5 rounded-lg text-xs font-medium muted hover:underline';
+              btnReset.textContent = item.isDeleted ? 'Restore Original' : 'Reset';
               btnReset.addEventListener('click', () => resetParagraphEdit(item.pIdx));
               leftBtns.appendChild(btnReset);
             }
@@ -2230,7 +2392,7 @@ ${spineItems.join('\n')}
             btnSave.type = 'button';
             btnSave.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white';
             btnSave.style.backgroundColor = 'var(--accent)';
-            btnSave.textContent = 'Save Paragraph';
+            btnSave.textContent = 'Save';
             btnSave.addEventListener('click', () => saveParagraphEdit(item.pIdx, textarea.value));
 
             rightBtns.append(btnCancel, btnSave);
@@ -2239,7 +2401,6 @@ ${spineItems.join('\n')}
             wrap.appendChild(editorBox);
             setTimeout(() => textarea.focus(), 10);
           } else {
-            const editOn = Boolean(State.prefs.paragraphEditMode);
             const p = document.createElement('p');
             p.className = editOn ? 'm-0 pr-8 select-text' : 'm-0 select-text';
             // Always render clickable rule tokens; apply highlight style only when highlight is ON
@@ -2270,7 +2431,7 @@ ${spineItems.join('\n')}
 
             const editBtn = document.createElement('button');
             editBtn.type = 'button';
-            editBtn.title = 'Edit full paragraph';
+            editBtn.title = 'Edit or delete paragraph';
             editBtn.setAttribute('aria-label', `Edit paragraph ${item.pIdx + 1}`);
             editBtn.className = 'para-edit-btn p-1.5 rounded-lg surface border bdr shadow-sm hover:opacity-100';
             editBtn.innerHTML = `<svg class="w-3.5 h-3.5 muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -2296,7 +2457,7 @@ ${spineItems.join('\n')}
         const chIdx = book.progress.chapterIndex;
         const trimmed = newText.trim();
         if (!trimmed) {
-          showToast('Paragraph cannot be empty.');
+          showToast('Use Delete to remove this paragraph.');
           return;
         }
         const key = `${chIdx}:${pIdx}`;
@@ -2306,6 +2467,19 @@ ${spineItems.join('\n')}
         await Storage.saveBook(book);
         renderActiveBook(false);
         showToast('Paragraph updated & saved live');
+      }
+
+      async function deleteParagraph(pIdx) {
+        const book = State.activeBook;
+        if (!book) return;
+        const chIdx = book.progress.chapterIndex;
+        const key = `${chIdx}:${pIdx}`;
+        book.paragraphEdits = book.paragraphEdits || {};
+        book.paragraphEdits[key] = { deleted: true, text: '', updatedAt: Date.now() };
+        State.editingParagraphIdx = null;
+        await Storage.saveBook(book);
+        renderActiveBook(false);
+        showToast('Paragraph deleted (Edit Paragraphs → Restore to undo)');
       }
 
       async function resetParagraphEdit(pIdx) {
@@ -2344,7 +2518,8 @@ ${spineItems.join('\n')}
           btn.type = 'button';
           const isCurrent = idx === currentIdx;
           const cacheEntry = SlidingEngine.cache.get(`${book.id}:${idx}`);
-          const isCachedFresh = cacheEntry && cacheEntry.version === book.rulesVersion;
+          const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
+          const isCachedFresh = cacheEntry && cacheEntry.version === versionKey;
 
           btn.className = 'w-full text-left px-3 py-2.5 rounded-xl text-sm flex items-center justify-between gap-2 transition';
           btn.style.backgroundColor = isCurrent ? 'var(--accent-soft)' : 'transparent';
@@ -2720,7 +2895,7 @@ ${spineItems.join('\n')}
           return;
         }
         const prog = getBookProgressStats(book);
-        const ruleCount = (book.rules || []).length;
+        const ruleCount = getEffectiveRules(book).length;
         const editCount = Object.keys(book.paragraphEdits || {}).length;
         const status = ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing';
 
@@ -2797,7 +2972,7 @@ ${spineItems.join('\n')}
 
         // Rules panel
         el.detailPanelRules.innerHTML = '';
-        const rules = book.rules || [];
+        const rules = getEffectiveRules(book);
         if (!rules.length) {
           const empty = document.createElement('div');
           empty.className = 'p-5 rounded-2xl surface border bdr text-center text-xs sm:text-sm muted';
@@ -2812,10 +2987,23 @@ ${spineItems.join('\n')}
             txt.className = 'min-w-0 truncate';
             const finds = getRuleFinds(r).join(' / ');
             txt.textContent = `${finds} → ${r.replace || '(remove)'}`;
+            const badges = document.createElement('div');
+            badges.className = 'flex items-center gap-1.5 shrink-0';
+            const scopeTag = document.createElement('span');
+            scopeTag.className = 'text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded-full';
+            if (r.scope === 'global') {
+              scopeTag.style.backgroundColor = 'rgba(59, 130, 246, 0.16)';
+              scopeTag.style.color = '#60a5fa';
+              scopeTag.textContent = 'ALL NOVELS';
+            } else {
+              scopeTag.className += ' subtle muted';
+              scopeTag.textContent = 'THIS NOVEL';
+            }
             const st = document.createElement('span');
             st.className = 'text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full subtle shrink-0';
             st.textContent = r.enabled ? 'ON' : 'OFF';
-            row.append(txt, st);
+            badges.append(scopeTag, st);
+            row.append(txt, badges);
             el.detailPanelRules.appendChild(row);
           }
         }
@@ -3082,11 +3270,13 @@ ${spineItems.join('\n')}
       function renderRulesList() {
         const book = State.activeBook;
         if (!book) return;
-        const rules = book.rules || [];
-        const editCount = Object.keys(book.paragraphEdits || {}).length;
+        const rules = getEffectiveRules(book);
+        const counts = getParagraphEditCounts(book);
 
         el.rulesSummaryLabel.textContent = `${rules.length} ${rules.length === 1 ? 'rule' : 'rules'}`;
-        el.paraEditsSummaryLabel.textContent = `${editCount} edited ${editCount === 1 ? 'paragraph' : 'paragraphs'}`;
+        el.paraEditsSummaryLabel.textContent = counts.deleted > 0
+          ? `${counts.edited} edited • ${counts.deleted} deleted`
+          : `${counts.edited} edited ${counts.edited === 1 ? 'paragraph' : 'paragraphs'}`;
         el.rulesList.innerHTML = '';
 
         if (!rules.length) {
@@ -3098,6 +3288,7 @@ ${spineItems.join('\n')}
         }
 
         for (const rule of rules) {
+          const isGlobal = rule.scope === 'global';
           const row = document.createElement('div');
           row.className = 'p-3 rounded-xl border bdr surface flex flex-col gap-2';
           if (!rule.enabled) row.style.opacity = '0.55';
@@ -3121,25 +3312,46 @@ ${spineItems.join('\n')}
           toggle.className = 'w-4 h-4 accent-amber-600 shrink-0 cursor-pointer';
           toggle.title = rule.enabled ? 'Disable rule' : 'Enable rule';
           toggle.addEventListener('change', async () => {
-            rule.enabled = toggle.checked;
-            book.rulesVersion = (book.rulesVersion || 1) + 1;
-            await Storage.saveBook(book);
+            if (isGlobal) {
+              const target = State.globalRules.find((r) => r.id === rule.id);
+              if (target) target.enabled = toggle.checked;
+              Storage.saveGlobalRules(State.globalRules);
+              State.globalRulesVersion += 1;
+            } else {
+              const target = (book.rules || []).find((r) => r.id === rule.id);
+              if (target) target.enabled = toggle.checked;
+              book.rulesVersion = (book.rulesVersion || 1) + 1;
+              await Storage.saveBook(book);
+            }
             renderActiveBook(false);
           });
 
           top.append(textWrap, toggle);
 
           const bottom = document.createElement('div');
-          bottom.className = 'flex items-center justify-between text-[11px] muted';
+          bottom.className = 'flex items-center justify-between gap-2 text-[11px] muted';
 
+          const flagsWrap = document.createElement('div');
+          flagsWrap.className = 'flex items-center gap-1.5 flex-wrap min-w-0';
+          const scopeBadge = document.createElement('span');
+          scopeBadge.className = 'text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded-full shrink-0';
+          if (isGlobal) {
+            scopeBadge.style.backgroundColor = 'rgba(59, 130, 246, 0.16)';
+            scopeBadge.style.color = '#60a5fa';
+            scopeBadge.textContent = 'ALL NOVELS';
+          } else {
+            scopeBadge.className += ' subtle muted';
+            scopeBadge.textContent = 'THIS NOVEL';
+          }
           const flags = document.createElement('span');
           flags.textContent = [
             rule.wholeWord ? 'Whole word' : 'Partial match',
             rule.matchCase ? 'Case sensitive' : 'Any case'
           ].join(' • ');
+          flagsWrap.append(scopeBadge, flags);
 
           const btns = document.createElement('div');
-          btns.className = 'flex items-center gap-2.5';
+          btns.className = 'flex items-center gap-2.5 shrink-0';
 
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
@@ -3153,15 +3365,22 @@ ${spineItems.join('\n')}
           delBtn.className = 'hover:underline text-red-600';
           delBtn.textContent = 'Delete';
           delBtn.addEventListener('click', async () => {
-            book.rules = book.rules.filter((r) => r.id !== rule.id);
-            book.rulesVersion = (book.rulesVersion || 1) + 1;
-            await Storage.saveBook(book);
+            if (isGlobal) {
+              State.globalRules = State.globalRules.filter((r) => r.id !== rule.id);
+              Storage.saveGlobalRules(State.globalRules);
+              State.globalRulesVersion += 1;
+              showToast('Global rule removed from all novels');
+            } else {
+              book.rules = (book.rules || []).filter((r) => r.id !== rule.id);
+              book.rulesVersion = (book.rulesVersion || 1) + 1;
+              await Storage.saveBook(book);
+              showToast('Rule removed');
+            }
             renderActiveBook(false);
-            showToast('Rule removed');
           });
 
           btns.append(editBtn, delBtn);
-          bottom.append(flags, btns);
+          bottom.append(flagsWrap, btns);
           row.append(top, bottom);
           el.rulesList.appendChild(row);
         }
@@ -3192,7 +3411,9 @@ ${spineItems.join('\n')}
       function openRuleForEditing(ruleId) {
         const book = State.activeBook;
         if (!book) return;
-        const rule = (book.rules || []).find((r) => r.id === ruleId);
+        const localRule = (book.rules || []).find((r) => r.id === ruleId);
+        const globalRule = localRule ? null : State.globalRules.find((r) => r.id === ruleId);
+        const rule = localRule || globalRule;
         if (!rule) return;
         resetRuleForm();
         const finds = getRuleFinds(rule);
@@ -3204,6 +3425,8 @@ ${spineItems.join('\n')}
         el.inputRuleReplace.value = rule.replace || '';
         el.inputRuleWhole.checked = rule.wholeWord;
         el.inputRuleCase.checked = rule.matchCase;
+        el.inputRuleAllNovels.checked = Boolean(globalRule);
+        updateRuleScopeLabel();
         el.btnRuleSubmit.textContent = 'Update Rule';
         el.btnRuleCancelEdit.classList.remove('hidden');
         el.drawerRulesWrap.classList.remove('hidden');
@@ -3217,6 +3440,8 @@ ${spineItems.join('\n')}
         el.inputRuleReplace.value = '';
         el.inputRuleWhole.checked = true;
         el.inputRuleCase.checked = false;
+        el.inputRuleAllNovels.checked = false;
+        updateRuleScopeLabel();
         el.btnRuleSubmit.textContent = 'Add Rule';
         el.btnRuleCancelEdit.classList.add('hidden');
       }
@@ -3290,11 +3515,11 @@ ${spineItems.join('\n')}
       function openExportModal() {
         const book = State.activeBook;
         if (!book) return;
-        const activeRules = (book.rules || []).filter((r) => r.enabled).length;
-        const editCount = Object.keys(book.paragraphEdits || {}).length;
+        const activeRules = getEffectiveRules(book).filter((r) => r.enabled).length;
+        const counts = getParagraphEditCounts(book);
         el.exportStatsBox.innerHTML = `
           <div><strong>Book:</strong> ${escapeHtml(book.title)} (${book.chapters.length} chapters)</div>
-          <div><strong>Active word rules:</strong> ${activeRules} • <strong>Edited paragraphs:</strong> ${editCount}</div>
+          <div><strong>Active word rules:</strong> ${activeRules} • <strong>Edited:</strong> ${counts.edited} • <strong>Deleted:</strong> ${counts.deleted}</div>
         `;
         el.modalExportWrap.classList.remove('hidden');
       }
@@ -3500,8 +3725,9 @@ ${spineItems.join('\n')}
       });
 
       el.btnAddVariation.addEventListener('click', () => addVariationInput(''));
+      el.inputRuleAllNovels.addEventListener('change', updateRuleScopeLabel);
 
-      // Rule form submit
+      // Rule form submit (supports This Novel Only & All Novels scopes)
       el.formAddRule.addEventListener('submit', async (e) => {
         e.preventDefault();
         const book = State.activeBook;
@@ -3512,22 +3738,43 @@ ${spineItems.join('\n')}
           .filter(Boolean);
         const finds = Array.from(new Set([primaryFind, ...extraFinds].filter(Boolean)));
         const replace = el.inputRuleReplace.value;
+        const wantsGlobal = Boolean(el.inputRuleAllNovels.checked);
         if (!finds.length) return;
 
         const editId = el.ruleEditId.value;
         if (editId) {
-          const existing = book.rules.find((r) => r.id === editId);
-          if (existing) {
-            existing.find = finds[0];
-            existing.finds = finds;
-            existing.replace = replace;
-            existing.wholeWord = el.inputRuleWhole.checked;
-            existing.matchCase = el.inputRuleCase.checked;
+          const localIdx = (book.rules || []).findIndex((r) => r.id === editId);
+          const globalIdx = State.globalRules.findIndex((r) => r.id === editId);
+          const prev = localIdx >= 0 ? book.rules[localIdx] : (globalIdx >= 0 ? State.globalRules[globalIdx] : null);
+          const updatedRule = {
+            id: prev ? prev.id : editId,
+            find: finds[0],
+            finds,
+            replace,
+            wholeWord: el.inputRuleWhole.checked,
+            matchCase: el.inputRuleCase.checked,
+            enabled: prev ? prev.enabled : true
+          };
+
+          if (localIdx >= 0) book.rules.splice(localIdx, 1);
+          if (globalIdx >= 0) State.globalRules.splice(globalIdx, 1);
+
+          if (wantsGlobal) {
+            State.globalRules.unshift(updatedRule);
+            Storage.saveGlobalRules(State.globalRules);
+            State.globalRulesVersion += 1;
+            showToast('Rule updated for All Novels');
+          } else {
+            book.rules = book.rules || [];
+            book.rules.unshift(updatedRule);
+            showToast('Rule updated for This Novel Only');
           }
-          showToast('Rule updated — Ch N + next 2 refreshed');
+          if (globalIdx >= 0) {
+            Storage.saveGlobalRules(State.globalRules);
+            State.globalRulesVersion += 1;
+          }
         } else {
-          book.rules = book.rules || [];
-          book.rules.unshift({
+          const newRule = {
             id: 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
             find: finds[0],
             finds,
@@ -3535,9 +3782,18 @@ ${spineItems.join('\n')}
             wholeWord: el.inputRuleWhole.checked,
             matchCase: el.inputRuleCase.checked,
             enabled: true
-          });
+          };
           const label = finds.length > 1 ? `${finds[0]} (+${finds.length - 1})` : finds[0];
-          showToast(`"${label}" → "${replace}" live on Ch ${book.progress.chapterIndex + 1} (+2 ahead)`);
+          if (wantsGlobal) {
+            State.globalRules.unshift(newRule);
+            Storage.saveGlobalRules(State.globalRules);
+            State.globalRulesVersion += 1;
+            showToast(`"${label}" → "${replace}" live on All Novels`);
+          } else {
+            book.rules = book.rules || [];
+            book.rules.unshift(newRule);
+            showToast(`"${label}" → "${replace}" live on This Novel Only`);
+          }
         }
 
         book.rulesVersion = (book.rulesVersion || 1) + 1;
@@ -3846,6 +4102,7 @@ ${spineItems.join('\n')}
           status: book.status || 'Ongoing',
           description: book.description || '',
           rules: book.rules || [],
+          globalRules: State.globalRules || [],
           paragraphEdits: book.paragraphEdits || {},
           progress: book.progress || { chapterIndex: 0, scrollRatio: 0, paragraphIndex: 0 },
           cover: normalizeCover(book.cover),
@@ -3867,6 +4124,15 @@ ${spineItems.join('\n')}
           }
           const book = State.activeBook;
           if (Array.isArray(parsed.rules)) book.rules = parsed.rules;
+          if (Array.isArray(parsed.globalRules)) {
+            const byId = new Map(State.globalRules.map((r) => [r.id, r]));
+            for (const gr of parsed.globalRules) {
+              if (gr && gr.id) byId.set(gr.id, gr);
+            }
+            State.globalRules = Array.from(byId.values());
+            Storage.saveGlobalRules(State.globalRules);
+            State.globalRulesVersion += 1;
+          }
           if (parsed.paragraphEdits && typeof parsed.paragraphEdits === 'object') {
             book.paragraphEdits = parsed.paragraphEdits;
           }
