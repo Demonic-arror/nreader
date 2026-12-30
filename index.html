@@ -153,8 +153,8 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Navigation Bar -->
-  <header class="surface sticky top-0 z-30 border-b px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+  <!-- Top Navigation Bar (Reader View) -->
+  <header id="app-header" class="hidden surface sticky top-0 z-30 border-b px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
     <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
       <button id="btn-chapters" type="button" title="Chapters"
         class="p-2 rounded-lg hover:opacity-80 subtle flex items-center justify-center shrink-0" aria-label="Chapters">
@@ -212,53 +212,169 @@
     <button id="btn-exit-edit-mode" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-white shrink-0" style="background-color: var(--accent)">Done</button>
   </div>
 
-  <!-- Full-Page Library View -->
-  <section id="library-view" class="hidden flex-1 px-4 sm:px-8 pt-6 pb-20">
-    <div class="max-w-4xl mx-auto flex flex-col gap-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-xl sm:text-2xl font-bold tracking-tight">My Novel Library</h2>
-          <p id="library-view-subtitle" class="text-xs sm:text-sm muted mt-0.5">All novels are stored locally in your browser.</p>
+  <!-- Full-Page Library Homepage (Poster Grid) -->
+  <section id="library-view" class="flex-1 flex flex-col min-h-screen pb-20">
+    <!-- Sticky Library Top Bar -->
+    <div class="surface sticky top-0 z-30 border-b bdr px-3 sm:px-6 py-2.5">
+      <div class="max-w-5xl mx-auto flex items-center gap-2">
+        <div class="relative flex-1 min-w-0">
+          <svg class="w-4 h-4 muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+          </svg>
+          <input id="library-search-input" type="search" placeholder="Search novels (name, author, genre)"
+            class="w-full pl-9 pr-3 py-2 rounded-xl border bdr subtle text-sm outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)" />
         </div>
-        <div class="flex items-center gap-2">
+        <label for="library-view-import-input" title="Import .EPUB / .TXT" aria-label="Import novels"
+          class="p-2 rounded-xl border bdr surface cursor-pointer hover:opacity-90 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" style="color: var(--accent)" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+          </svg>
+          <input id="library-view-import-input" type="file" multiple accept=".epub,.txt,application/epub+zip,text/plain" class="hidden" />
+        </label>
+        <button id="btn-library-typo" type="button" title="Theme & Display" aria-label="Theme and display settings"
+          class="p-2 rounded-xl border bdr surface hover:opacity-90 flex items-center justify-center shrink-0">
+          <span class="font-serif font-semibold text-sm leading-none px-0.5">Aa</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-5xl w-full mx-auto px-3 sm:px-6 pt-3.5 flex flex-col gap-3.5">
+      <!-- Subtle Library Meta & Sort Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-sm font-bold tracking-tight">NReader</span>
+          <span id="library-view-subtitle" class="text-[11px] sm:text-xs muted truncate"></span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
           <button id="btn-back-to-reader" type="button"
-            class="px-3.5 py-2 rounded-xl border bdr surface text-xs sm:text-sm font-medium hover:opacity-90">
-            ← Back to Reader
+            class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold hover:opacity-90 truncate max-w-[170px]"
+            style="background: var(--accent-soft); color: var(--accent)">
+            Continue Reading →
           </button>
-          <label for="library-view-import-input"
-            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white cursor-pointer flex items-center gap-1.5"
-            style="background-color: var(--accent)">
-            <span>+ Add Novels</span>
-            <input id="library-view-import-input" type="file" multiple accept=".epub,.txt,application/epub+zip,text/plain" class="hidden" />
-          </label>
+          <select id="library-sort-select" aria-label="Sort library"
+            class="px-2 py-1 rounded-lg border bdr surface text-[11px] font-medium outline-none" style="color: var(--text-main)">
+            <option value="recent">Recent</option>
+            <option value="title">A–Z</option>
+            <option value="progress">Progress</option>
+            <option value="chapters">Chapters</option>
+          </select>
         </div>
       </div>
 
-      <!-- Search, Sort & Drop Zone -->
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <input id="library-search-input" type="search" placeholder="Search novels by title or author..."
-          class="flex-1 px-3.5 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-        <select id="library-sort-select" class="px-3 py-2 rounded-xl border bdr surface text-sm outline-none" style="color: var(--text-main)">
-          <option value="recent">Sort: Recently Read</option>
-          <option value="title">Sort: Title (A–Z)</option>
-          <option value="progress">Sort: Most Progress</option>
-          <option value="chapters">Sort: Longest First</option>
-        </select>
-      </div>
+      <!-- Compact Poster Cover Grid (3 cols mobile, up to 6 cols desktop) -->
+      <div id="library-view-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-2.5 gap-y-4 sm:gap-x-4 sm:gap-y-5"></div>
 
+      <!-- Subtle Import Drop Hint -->
       <label id="library-view-dropzone" for="library-view-import-input"
-        class="block w-full p-4 rounded-2xl border-2 border-dashed bdr surface text-center cursor-pointer hover:opacity-90 transition">
-        <div class="text-sm font-semibold" style="color: var(--accent)">Drop one or more .EPUB / .TXT files here, or tap to browse</div>
-        <div class="text-xs muted mt-1">Each novel keeps its own live word rules, paragraph edits, and reading spot.</div>
+        class="mt-2 block w-full py-3.5 px-4 rounded-2xl border border-dashed bdr text-center cursor-pointer hover:opacity-90 transition">
+        <span class="text-xs font-semibold" style="color: var(--accent)">+ Import .EPUB / .TXT</span>
+        <span class="text-xs muted"> — or drop files anywhere here</span>
       </label>
-
-      <!-- Novels Grid -->
-      <div id="library-view-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
     </div>
   </section>
 
+  <!-- Full-Page Novel Detail View (Inspiration Photo 2) -->
+  <section id="detail-view" class="hidden flex-1 flex flex-col min-h-screen pb-24">
+    <!-- Top Bar -->
+    <div class="surface sticky top-0 z-30 border-b bdr px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <button id="btn-detail-back" type="button" aria-label="Back to library"
+        class="p-2 rounded-xl hover:opacity-80 subtle flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <div class="text-xs font-semibold muted truncate">Novel Details</div>
+      <button id="btn-detail-delete" type="button" title="Remove novel" aria-label="Remove novel"
+        class="p-2 rounded-xl hover:opacity-80 subtle text-red-500 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m-7 0V5a1 1 0 011-1h4a1 1 0 011 1v2" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Hero Cover & Title -->
+    <div class="surface border-b bdr px-4 sm:px-8 pt-6 pb-5">
+      <div class="max-w-2xl mx-auto flex flex-col items-center text-center gap-3">
+        <button id="btn-detail-cover-tap" type="button" title="Tap to change cover" aria-label="Change cover"
+          class="w-28 sm:w-36 aspect-[2/3] rounded-xl overflow-hidden flex items-center justify-center shadow-sm hover:opacity-95 transition">
+        </button>
+        <h2 id="detail-title" class="text-xl sm:text-2xl font-bold leading-snug max-w-md"></h2>
+        <div id="detail-meta-author" class="text-xs sm:text-sm muted"></div>
+        <div id="detail-meta-sub" class="text-xs muted flex flex-wrap items-center justify-center gap-1.5"></div>
+      </div>
+    </div>
+
+    <!-- Underline Tabs -->
+    <div class="surface sticky top-14 z-20 border-b bdr">
+      <div class="max-w-2xl mx-auto grid grid-cols-3 text-center">
+        <button id="detail-tab-info" type="button" data-detail-tab="info"
+          class="py-3 text-xs sm:text-sm font-semibold border-b-2 transition">Info</button>
+        <button id="detail-tab-chapters" type="button" data-detail-tab="chapters"
+          class="py-3 text-xs sm:text-sm font-semibold border-b-2 transition">Chapters</button>
+        <button id="detail-tab-rules" type="button" data-detail-tab="rules"
+          class="py-3 text-xs sm:text-sm font-semibold border-b-2 transition">Rules</button>
+      </div>
+    </div>
+
+    <!-- Tab Panels -->
+    <div class="max-w-2xl w-full mx-auto px-4 sm:px-6 pt-5 flex-1">
+      <div id="detail-panel-info" class="flex flex-col gap-5">
+        <div id="detail-progress-card" class="p-3.5 rounded-2xl surface border bdr flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="detail-progress-label" class="font-semibold"></span>
+            <span id="detail-progress-pct" class="muted"></span>
+          </div>
+          <div class="w-full h-1.5 rounded-full subtle overflow-hidden">
+            <div id="detail-progress-bar" class="h-full rounded-full" style="width: 0%; background-color: var(--accent)"></div>
+          </div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider muted">Description</h3>
+            <button id="btn-detail-edit-desc" type="button" class="text-xs font-semibold hover:underline" style="color: var(--accent)">Edit</button>
+          </div>
+          <div id="detail-description" class="text-sm sm:text-[15px] leading-relaxed whitespace-pre-line"></div>
+        </div>
+        <div id="detail-stats-row" class="grid grid-cols-3 gap-2 text-center pt-2 border-t bdr"></div>
+      </div>
+
+      <div id="detail-panel-chapters" class="hidden flex flex-col gap-1.5"></div>
+      <div id="detail-panel-rules" class="hidden flex flex-col gap-2.5"></div>
+    </div>
+
+    <!-- Sticky Bottom Action Bar -->
+    <div class="surface fixed bottom-0 left-0 right-0 z-30 border-t bdr"
+      style="padding-bottom: env(safe-area-inset-bottom);">
+      <div class="max-w-2xl mx-auto grid grid-cols-[1fr_1.6fr_1fr] items-stretch h-14">
+        <button id="btn-detail-cover" type="button"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium muted hover:opacity-90">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>Cover</span>
+        </button>
+        <button id="btn-detail-read" type="button"
+          class="flex flex-col items-center justify-center text-white font-semibold hover:opacity-95 transition"
+          style="background-color: var(--accent)">
+          <span id="detail-read-label" class="text-sm leading-tight">Read</span>
+          <span id="detail-read-sub" class="text-[10px] opacity-90 leading-tight"></span>
+        </button>
+        <button id="btn-detail-edit-info" type="button"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium muted hover:opacity-90">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span>Edit Info</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Quick Actions Menu for Library Poster Cards -->
+  <div id="library-card-menu" class="hidden fixed z-50 w-44 rounded-xl border bdr surface shadow-xl py-1.5 text-xs font-medium"></div>
+
   <!-- Main Reader Workspace -->
-  <main id="reader-main" class="flex-1 px-4 sm:px-8 pt-6 pb-28">
+  <main id="reader-main" class="hidden flex-1 px-4 sm:px-8 pt-6 pb-28">
     <div class="reader-prose">
       <!-- Quick Live Window & Stats Strip -->
       <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b bdr text-xs muted">
@@ -568,19 +684,45 @@
     </div>
   </div>
 
-  <!-- In-Page Rename Novel Modal -->
+  <!-- In-Page Edit Novel Info Modal (Title, Author, Genre, Status, Description) -->
   <div id="modal-rename-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
     <div id="modal-rename-backdrop" class="drawer-backdrop fixed inset-0"></div>
-    <form id="form-rename-book" class="surface relative z-10 w-full max-w-sm rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3.5">
+    <form id="form-rename-book" class="surface relative z-10 w-full max-w-md rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 class="font-semibold text-base">Rename Novel</h3>
+        <h3 class="font-semibold text-base">Edit Novel Info</h3>
         <button id="btn-close-rename" type="button" class="p-1 rounded-lg subtle muted" aria-label="Close">✕</button>
       </div>
       <input id="rename-book-id" type="hidden" value="" />
-      <input id="input-rename-title" type="text" required placeholder="Novel title"
-        class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-      <input id="input-rename-author" type="text" placeholder="Author (optional)"
-        class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+      <label class="flex flex-col gap-1 text-xs font-medium muted">
+        <span>Title</span>
+        <input id="input-rename-title" type="text" required placeholder="Novel title"
+          class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)" />
+      </label>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="flex flex-col gap-1 text-xs font-medium muted">
+          <span>Author</span>
+          <input id="input-rename-author" type="text" placeholder="Author (optional)"
+            class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs font-medium muted">
+          <span>Genre</span>
+          <input id="input-rename-genre" type="text" placeholder="e.g. Fantasy"
+            class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)" />
+        </label>
+      </div>
+      <label class="flex flex-col gap-1 text-xs font-medium muted">
+        <span>Status</span>
+        <select id="select-rename-status" class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none" style="color: var(--text-main)">
+          <option value="Ongoing">Ongoing</option>
+          <option value="Completed">Completed</option>
+          <option value="Hiatus">Hiatus</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-xs font-medium muted">
+        <span>Description / Synopsis</span>
+        <textarea id="input-rename-description" rows="5" placeholder="Add a short synopsis or notes about this novel..."
+          class="w-full px-3 py-2 rounded-xl border bdr surface text-sm leading-relaxed outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)"></textarea>
+      </label>
       <div class="flex justify-end gap-2 pt-1">
         <button id="btn-cancel-rename" type="button" class="px-3.5 py-1.5 rounded-lg border bdr surface text-xs font-medium">Cancel</button>
         <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white" style="background-color: var(--accent)">Save</button>
@@ -839,6 +981,9 @@
           id: 'demo-monsoon-chronicles',
           title: 'The Monsoon Chronicles (Demo)',
           author: 'Sample Novel',
+          genre: 'Mystery',
+          status: 'Completed',
+          description: 'When a coded blue ledger surfaces at a coastal railway station during the heavy rains, Raju is pulled into a two-day chase across markets, docks, and courthouses.\n\nThis built-in 12-chapter demo lets you test live word rules, tap-to-edit paragraphs, covers, and exact reading progress resume.',
           format: 'demo',
           createdAt: Date.now(),
           chapters: chapterData.map((c, idx) => ({
@@ -1114,8 +1259,19 @@
 
         const titleEl = opfDoc.querySelector('metadata title, metadata dc\\:title, title');
         const authorEl = opfDoc.querySelector('metadata creator, metadata dc\\:creator, creator');
+        const descEl = opfDoc.querySelector('metadata description, metadata dc\\:description, description');
+        const subjectEl = opfDoc.querySelector('metadata subject, metadata dc\\:subject, subject');
         const bookTitle = (titleEl && titleEl.textContent.trim()) || file.name.replace(/\.epub$/i, '');
         const bookAuthor = (authorEl && authorEl.textContent.trim()) || 'Unknown Author';
+        const bookGenre = (subjectEl && subjectEl.textContent.trim()) || '';
+        let bookDescription = '';
+        if (descEl && descEl.textContent) {
+          const rawDesc = descEl.textContent.trim();
+          const parsedDesc = new DOMParser().parseFromString(rawDesc, 'text/html');
+          parsedDesc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+          parsedDesc.querySelectorAll('p').forEach((p) => p.append('\n\n'));
+          bookDescription = (parsedDesc.body?.textContent || rawDesc).replace(/\n{3,}/g, '\n\n').trim();
+        }
 
         // Manifest map
         const manifest = new Map();
@@ -1159,6 +1315,9 @@
           id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
           title: bookTitle,
           author: bookAuthor,
+          genre: bookGenre,
+          status: 'Ongoing',
+          description: bookDescription,
           format: 'epub',
           rawEpubBuffer: arrayBuffer,
           createdAt: Date.now(),
@@ -1491,7 +1650,10 @@ ${spineItems.join('\n')}
         selectedWord: '',
         confirmCallback: null,
         toastTimer: null,
-        activeView: 'reader',
+        activeView: 'library',
+        detailBookId: null,
+        detailTab: 'info',
+        menuBookId: null,
         libraryQuery: '',
         librarySort: 'recent',
         scrollSaveTimer: null,
@@ -1501,8 +1663,32 @@ ${spineItems.join('\n')}
       };
 
       const el = {
+        appHeader: document.getElementById('app-header'),
         readerMain: document.getElementById('reader-main'),
         libraryView: document.getElementById('library-view'),
+        btnLibraryTypo: document.getElementById('btn-library-typo'),
+        detailView: document.getElementById('detail-view'),
+        btnDetailBack: document.getElementById('btn-detail-back'),
+        btnDetailDelete: document.getElementById('btn-detail-delete'),
+        btnDetailCoverTap: document.getElementById('btn-detail-cover-tap'),
+        detailTitle: document.getElementById('detail-title'),
+        detailMetaAuthor: document.getElementById('detail-meta-author'),
+        detailMetaSub: document.getElementById('detail-meta-sub'),
+        detailPanelInfo: document.getElementById('detail-panel-info'),
+        detailPanelChapters: document.getElementById('detail-panel-chapters'),
+        detailPanelRules: document.getElementById('detail-panel-rules'),
+        detailProgressLabel: document.getElementById('detail-progress-label'),
+        detailProgressPct: document.getElementById('detail-progress-pct'),
+        detailProgressBar: document.getElementById('detail-progress-bar'),
+        detailDescription: document.getElementById('detail-description'),
+        btnDetailEditDesc: document.getElementById('btn-detail-edit-desc'),
+        detailStatsRow: document.getElementById('detail-stats-row'),
+        btnDetailCover: document.getElementById('btn-detail-cover'),
+        btnDetailRead: document.getElementById('btn-detail-read'),
+        detailReadLabel: document.getElementById('detail-read-label'),
+        detailReadSub: document.getElementById('detail-read-sub'),
+        btnDetailEditInfo: document.getElementById('btn-detail-edit-info'),
+        libraryCardMenu: document.getElementById('library-card-menu'),
         btnOpenLibraryView: document.getElementById('btn-open-library-view'),
         libraryCountBadge: document.getElementById('library-count-badge'),
         libraryViewSubtitle: document.getElementById('library-view-subtitle'),
@@ -1518,6 +1704,9 @@ ${spineItems.join('\n')}
         renameBookId: document.getElementById('rename-book-id'),
         inputRenameTitle: document.getElementById('input-rename-title'),
         inputRenameAuthor: document.getElementById('input-rename-author'),
+        inputRenameGenre: document.getElementById('input-rename-genre'),
+        selectRenameStatus: document.getElementById('select-rename-status'),
+        inputRenameDescription: document.getElementById('input-rename-description'),
         btnCloseRename: document.getElementById('btn-close-rename'),
         btnCancelRename: document.getElementById('btn-cancel-rename'),
         modalCoverWrap: document.getElementById('modal-cover-wrap'),
@@ -2251,19 +2440,252 @@ ${spineItems.join('\n')}
         renderActiveBook(true);
       }
 
+      function hideCardMenu() {
+        el.libraryCardMenu.classList.add('hidden');
+        State.menuBookId = null;
+      }
+
+      function openCardMenu(anchorBtn, book) {
+        if (!book) return;
+        const alreadyOpen = State.menuBookId === book.id && !el.libraryCardMenu.classList.contains('hidden');
+        if (alreadyOpen) {
+          hideCardMenu();
+          return;
+        }
+        State.menuBookId = book.id;
+        const prog = getBookProgressStats(book);
+        el.libraryCardMenu.innerHTML = '';
+
+        const items = [
+          {
+            label: prog.hasStarted ? 'Continue Reading' : 'Start Reading',
+            onClick: () => { selectBook(book.id); setView('reader'); }
+          },
+          {
+            label: 'Novel Details',
+            onClick: () => openDetailView(book.id)
+          },
+          {
+            label: 'Change Cover',
+            onClick: () => openCoverModal(book)
+          },
+          {
+            label: 'Edit Info',
+            onClick: () => openRenameModal(book)
+          }
+        ];
+        if (State.books.length > 1) {
+          items.push({
+            label: 'Remove Novel',
+            danger: true,
+            onClick: () => confirmRemoveBook(book)
+          });
+        }
+
+        for (const it of items) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-3.5 py-2 hover:opacity-80 transition' + (it.danger ? ' text-red-500 border-t bdr mt-1 pt-2' : '');
+          btn.textContent = it.label;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideCardMenu();
+            it.onClick();
+          });
+          el.libraryCardMenu.appendChild(btn);
+        }
+
+        const rect = anchorBtn.getBoundingClientRect();
+        el.libraryCardMenu.classList.remove('hidden');
+        const menuW = 176;
+        const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, rect.right - menuW));
+        const estH = items.length * 36 + 12;
+        const top = (rect.bottom + estH + 8 < window.innerHeight) ? rect.bottom + 4 : Math.max(8, rect.top - estH - 4);
+        el.libraryCardMenu.style.left = `${left}px`;
+        el.libraryCardMenu.style.top = `${top}px`;
+      }
+
+      function confirmRemoveBook(book) {
+        if (!book || State.books.length <= 1) return;
+        askConfirm(`Remove "${book.title}" and its rules/edits from your library?`, async () => {
+          await Storage.deleteBook(book.id);
+          SlidingEngine.clearBook(book.id);
+          State.books = State.books.filter((x) => x.id !== book.id);
+          if (State.activeBook && State.activeBook.id === book.id) {
+            State.activeBook = State.books[0] || null;
+            State.prefs.lastBookId = State.activeBook ? State.activeBook.id : null;
+            Storage.savePrefs(State.prefs);
+          }
+          if (State.detailBookId === book.id) {
+            State.detailBookId = null;
+          }
+          renderActiveBook(false);
+          setView('library');
+          showToast('Novel removed from library');
+        });
+      }
+
+      function openDetailView(bookId, tab = 'info') {
+        const book = State.books.find((b) => b.id === bookId);
+        if (!book) return;
+        State.detailBookId = book.id;
+        State.detailTab = tab;
+        setView('detail');
+      }
+
+      function renderDetailView() {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (!book) {
+          setView('library');
+          return;
+        }
+        const prog = getBookProgressStats(book);
+        const ruleCount = (book.rules || []).length;
+        const editCount = Object.keys(book.paragraphEdits || {}).length;
+        const status = ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing';
+
+        renderCoverVisual(el.btnDetailCoverTap, book.cover, book.title, false);
+        el.detailTitle.textContent = book.title;
+        el.detailMetaAuthor.textContent = book.author || 'Unknown Author';
+
+        const metaParts = [];
+        if (book.genre) metaParts.push(book.genre);
+        metaParts.push(status);
+        metaParts.push(`${prog.totalCh} Chs`);
+        metaParts.push(book.format === 'demo' ? 'DEMO' : String(book.format || '').toUpperCase());
+        el.detailMetaSub.textContent = metaParts.join(' • ');
+
+        el.detailBtnDeleteVisibility();
+
+        // Tab active state
+        document.querySelectorAll('[data-detail-tab]').forEach((btn) => {
+          const active = btn.getAttribute('data-detail-tab') === State.detailTab;
+          btn.style.borderBottomColor = active ? 'var(--accent)' : 'transparent';
+          btn.style.color = active ? 'var(--accent)' : 'var(--text-muted)';
+        });
+        el.detailPanelInfo.classList.toggle('hidden', State.detailTab !== 'info');
+        el.detailPanelChapters.classList.toggle('hidden', State.detailTab !== 'chapters');
+        el.detailPanelRules.classList.toggle('hidden', State.detailTab !== 'rules');
+
+        // Info panel
+        el.detailProgressLabel.textContent = prog.hasStarted ? `Reading Ch ${prog.curCh} of ${prog.totalCh}` : 'Not started yet';
+        el.detailProgressPct.textContent = `${prog.pct}% read`;
+        el.detailProgressBar.style.width = `${prog.pct}%`;
+
+        const desc = (book.description || '').trim();
+        if (desc) {
+          el.detailDescription.textContent = desc;
+          el.detailDescription.classList.remove('muted', 'italic');
+        } else {
+          el.detailDescription.textContent = 'No description yet. Tap "Edit" to add a synopsis for this novel.';
+          el.detailDescription.classList.add('muted', 'italic');
+        }
+
+        el.detailStatsRow.innerHTML = `
+          <div class="p-2.5 rounded-xl subtle"><div class="text-sm font-bold">${prog.totalCh}</div><div class="text-[11px] muted">Chapters</div></div>
+          <div class="p-2.5 rounded-xl subtle"><div class="text-sm font-bold">${ruleCount}</div><div class="text-[11px] muted">Word Rules</div></div>
+          <div class="p-2.5 rounded-xl subtle"><div class="text-sm font-bold">${editCount}</div><div class="text-[11px] muted">Edited Paras</div></div>
+        `;
+
+        // Chapters panel
+        el.detailPanelChapters.innerHTML = '';
+        (book.chapters || []).forEach((ch, idx) => {
+          const row = document.createElement('button');
+          row.type = 'button';
+          const isCur = idx === prog.chIdx && prog.hasStarted;
+          row.className = 'w-full text-left px-3.5 py-2.5 rounded-xl border bdr flex items-center justify-between gap-2 hover:opacity-90 transition';
+          row.style.backgroundColor = isCur ? 'var(--accent-soft)' : 'var(--bg-surface)';
+          row.style.borderColor = isCur ? 'var(--accent)' : 'var(--border-color)';
+
+          const left = document.createElement('span');
+          left.className = 'text-xs sm:text-sm truncate font-medium';
+          left.textContent = ch.title || `Chapter ${idx + 1}`;
+
+          const right = document.createElement('span');
+          right.className = 'text-[10px] font-semibold uppercase shrink-0' + (isCur ? '' : ' muted');
+          if (isCur) right.style.color = 'var(--accent)';
+          right.textContent = isCur ? 'CURRENT' : (idx < prog.chIdx ? 'READ' : `#${idx + 1}`);
+
+          row.append(left, right);
+          row.addEventListener('click', async () => {
+            selectBook(book.id, true);
+            await jumpToChapter(idx);
+            setView('reader');
+          });
+          el.detailPanelChapters.appendChild(row);
+        });
+
+        // Rules panel
+        el.detailPanelRules.innerHTML = '';
+        const rules = book.rules || [];
+        if (!rules.length) {
+          const empty = document.createElement('div');
+          empty.className = 'p-5 rounded-2xl surface border bdr text-center text-xs sm:text-sm muted';
+          empty.textContent = 'No live word rules yet. Open the novel and tap Rules (or select any word) to create one.';
+          el.detailPanelRules.appendChild(empty);
+        } else {
+          for (const r of rules) {
+            const row = document.createElement('div');
+            row.className = 'p-3 rounded-xl surface border bdr flex items-center justify-between gap-2 text-xs sm:text-sm';
+            if (!r.enabled) row.style.opacity = '0.55';
+            const txt = document.createElement('div');
+            txt.className = 'min-w-0 truncate';
+            const finds = getRuleFinds(r).join(' / ');
+            txt.textContent = `${finds} → ${r.replace || '(remove)'}`;
+            const st = document.createElement('span');
+            st.className = 'text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full subtle shrink-0';
+            st.textContent = r.enabled ? 'ON' : 'OFF';
+            row.append(txt, st);
+            el.detailPanelRules.appendChild(row);
+          }
+        }
+        const openRulesBtn = document.createElement('button');
+        openRulesBtn.type = 'button';
+        openRulesBtn.className = 'mt-1 py-2.5 px-4 rounded-xl border bdr surface text-xs font-semibold hover:opacity-90';
+        openRulesBtn.style.color = 'var(--accent)';
+        openRulesBtn.textContent = 'Open Reader & Manage Rules';
+        openRulesBtn.addEventListener('click', () => {
+          selectBook(book.id);
+          setView('reader');
+          openRulesDrawer();
+        });
+        el.detailPanelRules.appendChild(openRulesBtn);
+
+        // Sticky bottom Read button
+        el.detailReadLabel.textContent = prog.hasStarted ? 'Continue Reading' : 'Read';
+        el.detailReadSub.textContent = prog.hasStarted ? `Ch ${prog.curCh} • ${prog.pct}%` : `Ch 1 of ${prog.totalCh}`;
+      }
+
+      el.detailBtnDeleteVisibility = () => {
+        el.btnDetailDelete.classList.toggle('hidden', State.books.length <= 1);
+      };
+
       function setView(viewName) {
-        const nextView = viewName === 'library' ? 'library' : 'reader';
-        if (State.activeView === 'reader' && nextView === 'library') {
+        const nextView = (viewName === 'library' || viewName === 'detail') ? viewName : 'reader';
+        if (State.activeView === 'reader' && nextView !== 'reader') {
           captureReadingProgress(true);
         }
+        hideCardMenu();
         State.activeView = nextView;
-        const isLib = State.activeView === 'library';
+        const isLib = nextView === 'library';
+        const isDetail = nextView === 'detail';
+        const isReader = nextView === 'reader';
+
+        el.appHeader.classList.toggle('hidden', !isReader);
         el.libraryView.classList.toggle('hidden', !isLib);
-        el.readerMain.classList.toggle('hidden', isLib);
+        el.detailView.classList.toggle('hidden', !isDetail);
+        el.readerMain.classList.toggle('hidden', !isReader);
+
         if (isLib) {
           el.editModeBanner.classList.add('hidden');
           hideSelectionPill();
           renderLibraryView();
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        } else if (isDetail) {
+          el.editModeBanner.classList.add('hidden');
+          hideSelectionPill();
+          renderDetailView();
+          window.scrollTo({ top: 0, behavior: 'auto' });
         } else {
           applyTypographyPrefs();
           if (State.activeBook) restoreReadingProgress(State.activeBook);
@@ -2277,6 +2699,9 @@ ${spineItems.join('\n')}
         el.renameBookId.value = book.id;
         el.inputRenameTitle.value = book.title || '';
         el.inputRenameAuthor.value = book.author || '';
+        el.inputRenameGenre.value = book.genre || '';
+        el.selectRenameStatus.value = ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing';
+        el.inputRenameDescription.value = book.description || '';
         el.modalRenameWrap.classList.remove('hidden');
         setTimeout(() => el.inputRenameTitle.focus(), 40);
       }
@@ -2291,7 +2716,8 @@ ${spineItems.join('\n')}
         if (q) {
           list = list.filter((b) =>
             (b.title || '').toLowerCase().includes(q) ||
-            (b.author || '').toLowerCase().includes(q)
+            (b.author || '').toLowerCase().includes(q) ||
+            (b.genre || '').toLowerCase().includes(q)
           );
         }
         const sort = State.librarySort || 'recent';
@@ -2309,14 +2735,24 @@ ${spineItems.join('\n')}
       function renderLibraryView() {
         el.libraryCountBadge.textContent = String(State.books.length);
         const totalChapters = State.books.reduce((sum, b) => sum + (b.chapters?.length || 0), 0);
-        el.libraryViewSubtitle.textContent = `${State.books.length} ${State.books.length === 1 ? 'novel' : 'novels'} saved locally • ${totalChapters.toLocaleString()} total chapters`;
+        el.libraryViewSubtitle.textContent = `• ${State.books.length} ${State.books.length === 1 ? 'novel' : 'novels'} (${totalChapters.toLocaleString()} ch)`;
+
+        // Show quick resume pill only when user has an active book
+        if (State.activeBook) {
+          const ap = getBookProgressStats(State.activeBook);
+          el.btnBackToReader.textContent = ap.hasStarted ? `Resume Ch ${ap.curCh} →` : 'Open Reader →';
+          el.btnBackToReader.classList.remove('hidden');
+        } else {
+          el.btnBackToReader.classList.add('hidden');
+        }
+
         el.libraryViewGrid.innerHTML = '';
 
         const list = getFilteredSortedBooks();
         if (!list.length) {
           const empty = document.createElement('div');
-          empty.className = 'col-span-full text-center py-10 px-4 rounded-2xl surface border bdr text-sm muted';
-          empty.textContent = State.libraryQuery ? 'No novels match your search.' : 'Your library is empty. Add an .EPUB or .TXT novel above.';
+          empty.className = 'col-span-full text-center py-12 px-4 rounded-2xl surface border bdr text-sm muted';
+          empty.textContent = State.libraryQuery ? 'No novels match your search.' : 'Your library is empty. Tap + Import to add an .EPUB or .TXT novel.';
           el.libraryViewGrid.appendChild(empty);
           return;
         }
@@ -2324,102 +2760,88 @@ ${spineItems.join('\n')}
         for (const b of list) {
           const isCurrent = State.activeBook && State.activeBook.id === b.id;
           const prog = getBookProgressStats(b);
-          const ruleCount = (b.rules || []).length;
-          const editCount = Object.keys(b.paragraphEdits || {}).length;
+          const remaining = Math.max(0, prog.totalCh - prog.curCh);
+          const isDone = prog.pct >= 100 || b.status === 'Completed';
+          const hasImage = normalizeCover(b.cover).type === 'image';
 
-          const card = document.createElement('div');
-          card.className = 'surface rounded-2xl border bdr p-4 flex flex-col justify-between gap-3 shadow-sm transition';
-          if (isCurrent) card.style.borderColor = 'var(--accent)';
+          const tile = document.createElement('div');
+          tile.className = 'flex flex-col gap-1.5 min-w-0';
 
-          const top = document.createElement('div');
-          top.className = 'flex items-start gap-3';
-
-          const coverBtn = document.createElement('button');
-          coverBtn.type = 'button';
-          coverBtn.className = 'w-16 h-24 shrink-0 rounded-xl overflow-hidden flex items-center justify-center hover:opacity-90 transition';
-          coverBtn.title = 'Change cover';
-          coverBtn.setAttribute('aria-label', `Change cover for ${b.title}`);
-          renderCoverVisual(coverBtn, b.cover, b.title, false);
-          coverBtn.addEventListener('click', () => openCoverModal(b));
-
-          const meta = document.createElement('div');
-          meta.className = 'flex-1 min-w-0 flex flex-col gap-1';
-          meta.innerHTML = `
-            <div class="flex items-center justify-between gap-1.5 flex-wrap">
-              <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full subtle muted">${escapeHtml(b.format === 'demo' ? 'DEMO' : b.format)}</span>
-              ${isCurrent ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent)">READING</span>' : ''}
-            </div>
-            <h3 class="font-bold text-base leading-snug line-clamp-2 mt-0.5">${escapeHtml(b.title)}</h3>
-            <div class="text-xs muted truncate">${escapeHtml(b.author || 'Unknown Author')}</div>
-          `;
-          top.append(coverBtn, meta);
-
-          const stats = document.createElement('div');
-          stats.className = 'flex flex-col gap-1.5';
-          stats.innerHTML = `
-            <div class="flex items-center justify-between text-[11px] muted">
-              <span>Ch ${prog.curCh} of ${prog.totalCh}</span>
-              <span>${prog.pct}% read</span>
-            </div>
-            <div class="w-full h-1.5 rounded-full subtle overflow-hidden">
-              <div class="h-full rounded-full" style="width: ${prog.pct}%; background-color: var(--accent)"></div>
-            </div>
-            <div class="text-[11px] muted mt-0.5">${ruleCount} word ${ruleCount === 1 ? 'rule' : 'rules'} • ${editCount} edited ${editCount === 1 ? 'para' : 'paras'}</div>
-          `;
-
-          const actions = document.createElement('div');
-          actions.className = 'flex items-center gap-1.5 pt-2 border-t bdr flex-wrap';
-
-          const btnOpen = document.createElement('button');
-          btnOpen.type = 'button';
-          btnOpen.className = 'flex-1 min-w-[84px] py-1.5 px-3 rounded-xl text-xs font-semibold text-white';
-          btnOpen.style.backgroundColor = 'var(--accent)';
-          btnOpen.textContent = prog.hasStarted ? 'Continue' : 'Read';
-          btnOpen.addEventListener('click', () => {
-            selectBook(b.id);
-            setView('reader');
-          });
-
-          const btnCover = document.createElement('button');
-          btnCover.type = 'button';
-          btnCover.className = 'py-1.5 px-2.5 rounded-xl border bdr subtle text-xs font-medium hover:opacity-90';
-          btnCover.textContent = 'Cover';
-          btnCover.addEventListener('click', () => openCoverModal(b));
-
-          const btnRename = document.createElement('button');
-          btnRename.type = 'button';
-          btnRename.className = 'py-1.5 px-2.5 rounded-xl border bdr subtle text-xs font-medium hover:opacity-90';
-          btnRename.textContent = 'Rename';
-          btnRename.addEventListener('click', () => openRenameModal(b));
-
-          actions.append(btnOpen, btnCover, btnRename);
-
-          if (State.books.length > 1) {
-            const btnDel = document.createElement('button');
-            btnDel.type = 'button';
-            btnDel.className = 'py-1.5 px-2.5 rounded-xl border bdr subtle text-xs text-red-600 hover:opacity-90';
-            btnDel.title = 'Remove novel';
-            btnDel.textContent = '✕';
-            btnDel.addEventListener('click', () => {
-              askConfirm(`Remove "${b.title}" and its rules/edits from your library?`, async () => {
-                await Storage.deleteBook(b.id);
-                SlidingEngine.clearBook(b.id);
-                State.books = State.books.filter((x) => x.id !== b.id);
-                if (State.activeBook && State.activeBook.id === b.id) {
-                  State.activeBook = State.books[0] || null;
-                  State.prefs.lastBookId = State.activeBook ? State.activeBook.id : null;
-                  Storage.savePrefs(State.prefs);
-                }
-                renderActiveBook(false);
-                renderLibraryView();
-                showToast('Novel removed from library');
-              });
-            });
-            actions.appendChild(btnDel);
+          // Portrait poster cover box (tapping opens Novel Detail Page!)
+          const coverWrap = document.createElement('div');
+          coverWrap.className = 'relative w-full aspect-[2/3] rounded-xl overflow-hidden cursor-pointer select-none transition active:scale-[0.98]';
+          if (isCurrent) {
+            coverWrap.style.boxShadow = '0 0 0 2px var(--accent)';
           }
 
-          card.append(top, stats, actions);
-          el.libraryViewGrid.appendChild(card);
+          const visual = document.createElement('div');
+          visual.className = 'w-full h-full flex items-center justify-center';
+          renderCoverVisual(visual, b.cover, b.title, false);
+          coverWrap.appendChild(visual);
+
+          // Top-right unread/remaining chapters badge (or Completed badge)
+          const badge = document.createElement('span');
+          badge.className = 'absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none text-white shadow-sm';
+          if (prog.pct >= 100) {
+            badge.textContent = 'DONE';
+            badge.style.backgroundColor = '#16a34a';
+          } else if (remaining > 0) {
+            badge.textContent = String(remaining);
+            badge.style.backgroundColor = '#dc2626';
+          } else {
+            badge.classList.add('hidden');
+          }
+          coverWrap.appendChild(badge);
+
+          // Subtle FULL ribbon if Completed
+          if (isDone && b.status === 'Completed') {
+            const fullTag = document.createElement('span');
+            fullTag.className = 'absolute bottom-7 left-1 px-1 py-0.5 rounded text-[8px] font-bold tracking-wide text-white leading-none';
+            fullTag.style.backgroundColor = '#15803d';
+            fullTag.textContent = 'FULL';
+            coverWrap.appendChild(fullTag);
+          }
+
+          // Bottom compact progress + ⋮ menu strip (matches inspiration photo 1)
+          const strip = document.createElement('div');
+          strip.className = 'absolute bottom-0 left-0 right-0 px-1.5 py-1 flex items-center justify-between gap-1 text-[10px] font-semibold';
+          if (hasImage || normalizeCover(b.cover).type === 'color') {
+            strip.style.background = 'linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.78) 100%)';
+            strip.style.color = '#ffffff';
+          } else {
+            strip.style.backgroundColor = 'var(--bg-subtle)';
+            strip.style.color = 'var(--text-main)';
+            strip.style.borderTop = '1px solid var(--border-color)';
+          }
+
+          const progTxt = document.createElement('span');
+          progTxt.className = 'flex items-center gap-1 truncate min-w-0';
+          progTxt.innerHTML = `<span class="inline-flex w-3 h-3 rounded-full items-center justify-center shrink-0" style="background:${prog.pct >= 100 ? '#22c55e' : '#16a34a'};color:#fff;font-size:8px;">✓</span><span>${prog.curCh} / ${prog.totalCh}</span>`;
+
+          const menuBtn = document.createElement('button');
+          menuBtn.type = 'button';
+          menuBtn.className = 'w-5 h-5 rounded-md flex items-center justify-center shrink-0 hover:opacity-80';
+          menuBtn.setAttribute('aria-label', `Options for ${b.title}`);
+          menuBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+          menuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openCardMenu(menuBtn, b);
+          });
+
+          strip.append(progTxt, menuBtn);
+          coverWrap.appendChild(strip);
+
+          coverWrap.addEventListener('click', () => openDetailView(b.id, 'info'));
+
+          // 2-line title below cover
+          const titleEl = document.createElement('button');
+          titleEl.type = 'button';
+          titleEl.className = 'text-left text-[12px] sm:text-[13px] font-medium leading-snug line-clamp-2 hover:opacity-80';
+          titleEl.textContent = b.title;
+          titleEl.addEventListener('click', () => openDetailView(b.id, 'info'));
+
+          tile.append(coverWrap, titleEl);
+          el.libraryViewGrid.appendChild(tile);
         }
       }
 
@@ -2748,7 +3170,7 @@ ${spineItems.join('\n')}
         }
       }
 
-      function selectBook(id) {
+      function selectBook(id, skipRestore = false) {
         const found = State.books.find((b) => b.id === id);
         if (!found) return;
         if (State.activeBook && State.activeBook.id !== found.id) {
@@ -2760,7 +3182,7 @@ ${spineItems.join('\n')}
         State.prefs.lastBookId = found.id;
         Storage.savePrefs(State.prefs);
         renderActiveBook(false);
-        restoreReadingProgress(found);
+        if (!skipRestore) restoreReadingProgress(found);
       }
 
       // Wire up controls
@@ -2989,11 +3411,55 @@ ${spineItems.join('\n')}
         setTypoTransparentPreview(true, 900);
       });
 
-      // Library View & Rename Modal listeners
+      // Library View, Detail View & Edit Info Modal listeners
       el.btnOpenLibraryView.addEventListener('click', () => {
         setView(State.activeView === 'library' ? 'reader' : 'library');
       });
       el.btnBackToReader.addEventListener('click', () => setView('reader'));
+      el.btnLibraryTypo.addEventListener('click', () => el.modalTypoWrap.classList.remove('hidden'));
+
+      el.btnDetailBack.addEventListener('click', () => setView('library'));
+      el.btnDetailDelete.addEventListener('click', () => {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (book) confirmRemoveBook(book);
+      });
+      el.btnDetailCoverTap.addEventListener('click', () => {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (book) openCoverModal(book);
+      });
+      el.btnDetailCover.addEventListener('click', () => {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (book) openCoverModal(book);
+      });
+      el.btnDetailRead.addEventListener('click', () => {
+        if (!State.detailBookId) return;
+        selectBook(State.detailBookId);
+        setView('reader');
+      });
+      el.btnDetailEditInfo.addEventListener('click', () => {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (book) openRenameModal(book);
+      });
+      el.btnDetailEditDesc.addEventListener('click', () => {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (book) {
+          openRenameModal(book);
+          setTimeout(() => el.inputRenameDescription.focus(), 60);
+        }
+      });
+      document.querySelectorAll('[data-detail-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          State.detailTab = btn.getAttribute('data-detail-tab') || 'info';
+          renderDetailView();
+        });
+      });
+
+      document.addEventListener('click', () => {
+        if (!el.libraryCardMenu.classList.contains('hidden')) hideCardMenu();
+      });
+      window.addEventListener('scroll', () => {
+        if (!el.libraryCardMenu.classList.contains('hidden')) hideCardMenu();
+      }, { passive: true });
 
       el.librarySearchInput.addEventListener('input', () => {
         State.libraryQuery = el.librarySearchInput.value;
@@ -3007,17 +3473,19 @@ ${spineItems.join('\n')}
       el.libraryViewImportInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length) handleFilesImport(e.target.files, true);
       });
-      el.libraryViewDropzone.addEventListener('dragover', (e) => {
+      el.libraryView.addEventListener('dragover', (e) => {
         e.preventDefault();
         el.libraryViewDropzone.style.borderColor = 'var(--accent)';
       });
-      el.libraryViewDropzone.addEventListener('dragleave', () => {
-        el.libraryViewDropzone.style.borderColor = 'var(--border-color)';
+      el.libraryView.addEventListener('dragleave', (e) => {
+        if (e.target === el.libraryView) {
+          el.libraryViewDropzone.style.borderColor = 'var(--border-color)';
+        }
       });
-      el.libraryViewDropzone.addEventListener('drop', (e) => {
+      el.libraryView.addEventListener('drop', (e) => {
         e.preventDefault();
         el.libraryViewDropzone.style.borderColor = 'var(--border-color)';
-        if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
           handleFilesImport(e.dataTransfer.files, true);
         }
       });
@@ -3033,11 +3501,16 @@ ${spineItems.join('\n')}
         if (!book || !newTitle) return;
         book.title = newTitle;
         book.author = el.inputRenameAuthor.value.trim() || 'Unknown Author';
+        book.genre = el.inputRenameGenre.value.trim();
+        const stVal = el.selectRenameStatus.value;
+        book.status = ['Ongoing', 'Completed', 'Hiatus'].includes(stVal) ? stVal : 'Ongoing';
+        book.description = el.inputRenameDescription.value.trim();
         await Storage.saveBook(book);
         closeRenameModal();
         renderActiveBook(false);
         renderLibraryView();
-        showToast('Novel renamed');
+        if (State.activeView === 'detail' && State.detailBookId === book.id) renderDetailView();
+        showToast('Novel info saved');
       });
 
       // Change cover modal events
@@ -3072,6 +3545,7 @@ ${spineItems.join('\n')}
         await Storage.saveBook(book);
         closeCoverModal();
         renderLibraryView();
+        if (State.activeView === 'detail' && State.detailBookId === book.id) renderDetailView();
         showToast(book.cover.type === 'none' ? 'Cover reset to no background' : 'Cover updated');
       });
 
@@ -3129,6 +3603,9 @@ ${spineItems.join('\n')}
           version: 1,
           exportedAt: new Date().toISOString(),
           bookTitle: book.title,
+          genre: book.genre || '',
+          status: book.status || 'Ongoing',
+          description: book.description || '',
           rules: book.rules || [],
           paragraphEdits: book.paragraphEdits || {},
           progress: book.progress || { chapterIndex: 0, scrollRatio: 0, paragraphIndex: 0 },
@@ -3162,6 +3639,11 @@ ${spineItems.join('\n')}
           if (parsed.cover) {
             book.cover = normalizeCover(parsed.cover);
           }
+          if (typeof parsed.genre === 'string') book.genre = parsed.genre.trim();
+          if (typeof parsed.status === 'string' && ['Ongoing', 'Completed', 'Hiatus'].includes(parsed.status)) {
+            book.status = parsed.status;
+          }
+          if (typeof parsed.description === 'string') book.description = parsed.description.trim();
           if (parsed.readerPrefs) {
             State.prefs = Object.assign(State.prefs, parsed.readerPrefs);
             Storage.savePrefs(State.prefs);
@@ -3180,8 +3662,9 @@ ${spineItems.join('\n')}
         }
       });
 
-      // Keyboard navigation (Left/Right arrows when not typing)
+      // Keyboard navigation (Left/Right arrows only when reading)
       document.addEventListener('keydown', (e) => {
+        if (State.activeView !== 'reader') return;
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         if (e.key === 'ArrowRight' && State.activeBook && State.activeBook.progress.chapterIndex < State.activeBook.chapters.length - 1) {
@@ -3207,7 +3690,7 @@ ${spineItems.join('\n')}
         const preferred = saved.find((b) => b.id === State.prefs.lastBookId) || saved[0];
         State.activeBook = preferred;
         renderActiveBook(false);
-        restoreReadingProgress(preferred);
+        setView('library');
       }
 
       boot();
