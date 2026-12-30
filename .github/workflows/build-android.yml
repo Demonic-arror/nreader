@@ -1,0 +1,72 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare offline web bundle
+        run: |
+          mkdir -p www
+          cp index.html manifest.json sw.js www/
+          cp -r icons vendor www/
+
+      - name: Initialize Capacitor 6 Android project
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "NReader" "com.demonicarror.nreader" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Set NReader launcher icon
+        run: |
+          for dir in android/app/src/main/res/mipmap-*; do
+            [ -d "$dir" ] || continue
+            [ -f "$dir/ic_launcher.png" ] && cp icons/icon-192.png "$dir/ic_launcher.png"
+            [ -f "$dir/ic_launcher_round.png" ] && cp icons/icon-192.png "$dir/ic_launcher_round.png"
+            [ -f "$dir/ic_launcher_foreground.png" ] && cp icons/icon-512.png "$dir/ic_launcher_foreground.png"
+          done
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Package APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NReader-android.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NReader-android-apk
+          path: NReader-android.apk
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: NReader-android.apk
+          generate_release_notes: true
