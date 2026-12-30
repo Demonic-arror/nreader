@@ -1,7 +1,27 @@
 {
   "name": "nreader",
   "version": "1.0.0",
-  "description": "Universal browser-based EPUB/TXT novel reader with live word rules, paragraph editing, and sliding-window processing",
+  "description": "Lightweight, zero-backend browser-based EPUB/TXT novel reader with live word rules (per-novel & library-wide), paragraph editing/deletion, auto EPUB covers, and exact reading progress resume",
+  "author": "Demonic-arror",
+  "license": "MIT",
+  "homepage": "https://github.com/Demonic-arror/nreader#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Demonic-arror/nreader.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Demonic-arror/nreader/issues"
+  },
+  "keywords": [
+    "epub",
+    "ebook-reader",
+    "novel-reader",
+    "pwa",
+    "offline",
+    "local-first",
+    "live-editor",
+    "webnovel"
+  ],
   "scripts": {
     "dev": "npx serve . -l 8000"
   }
