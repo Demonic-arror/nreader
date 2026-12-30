@@ -4,7 +4,7 @@
   "description": "Lightweight, zero-backend browser-based EPUB/TXT novel reader with live word rules (per-novel & library-wide), paragraph editing/deletion, auto EPUB covers, and exact reading progress resume",
   "author": "Demonic-arror",
   "license": "MIT",
-  "homepage": "https://github.com/Demonic-arror/nreader#readme",
+  "homepage": "https://demonic-arror.github.io/nreader/",
   "repository": {
     "type": "git",
     "url": "https://github.com/Demonic-arror/nreader.git"
