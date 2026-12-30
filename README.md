@@ -144,7 +144,7 @@ nreader/
 - Zero backend, zero analytics, zero external telemetry.
 - All imported books, covers, rules, edits, and progress stay strictly inside your browser's `IndexedDB` (`NovelLiveDB_v1`, legacy key kept for compatibility) and `localStorage` (`novellive_prefs_v1`, `nreader_global_rules_v1`).
 - Imported `.epub` descriptions are stripped of HTML tags safely via `DOMParser`, and uploaded/extracted cover images are decoded and re-encoded via `<canvas>` to JPEG.
-- External resources used for runtime features: Tailwind CSS CDN, `JSZip` CDN (for `.epub` zip/unzip), and Google Fonts (`Nunito`).
+- External resources: **None!** Tailwind CSS (`v3.4.17`), `JSZip` (`v3.10.1`), and `Nunito` font are all bundled locally inside `vendor/` so NReader runs **100% offline** with zero third-party network requests.
 
 See [SECURITY.md](SECURITY.md) for reporting security issues.
 
