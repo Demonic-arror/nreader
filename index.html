@@ -124,6 +124,28 @@
       background: rgba(0, 0, 0, 0.45);
       backdrop-filter: blur(2px);
       transition: background 0.18s ease, opacity 0.18s ease;
+      touch-action: none;
+    }
+
+    /* Lock background scrolling & touch bleed whenever a modal or drawer is open */
+    html.modal-open,
+    body.modal-open {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    body.modal-open #app-header,
+    body.modal-open #edit-mode-banner,
+    body.modal-open #library-view,
+    body.modal-open #detail-view,
+    body.modal-open #reader-main,
+    body.modal-open #selection-pill {
+      pointer-events: none !important;
+      user-select: none;
+    }
+    #modal-typo-wrap .typo-card {
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
     }
 
     /* Transparent live-preview mode while tuning font/size/line-height */
@@ -189,9 +211,12 @@
         <span id="rules-count-badge" class="text-[11px] px-1.5 py-0.5 rounded-full font-semibold" style="background: var(--accent-soft); color: var(--accent)">0</span>
       </button>
 
-      <button id="btn-typo" type="button" title="Typography & Theme"
-        class="p-2 rounded-lg border bdr surface hover:opacity-90" aria-label="Font and display settings">
-        <span class="font-serif font-semibold text-sm leading-none">Aa</span>
+      <button id="btn-typo" type="button" title="Settings"
+        class="p-2 rounded-lg border bdr surface hover:opacity-90 flex items-center justify-center shrink-0" aria-label="Settings">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
       </button>
 
       <button id="btn-export-open" type="button" title="Export & Backup"
@@ -231,9 +256,12 @@
           </svg>
           <input id="library-view-import-input" type="file" multiple accept=".epub,.txt,application/epub+zip,text/plain" class="hidden" />
         </label>
-        <button id="btn-library-typo" type="button" title="Theme & Display" aria-label="Theme and display settings"
+        <button id="btn-library-typo" type="button" title="Settings" aria-label="Settings"
           class="p-2 rounded-xl border bdr surface hover:opacity-90 flex items-center justify-center shrink-0">
-          <span class="font-serif font-semibold text-sm leading-none px-0.5">Aa</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
         </button>
       </div>
     </div>
@@ -539,17 +567,18 @@
     </aside>
   </div>
 
-  <!-- Popover Modal: Typography & Theme -->
-  <div id="modal-typo-wrap" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-3">
+  <!-- Popover Modal: Settings & Edit Tools -->
+  <div id="modal-typo-wrap" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
+    style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
     <div id="modal-typo-backdrop" class="drawer-backdrop fixed inset-0"></div>
-    <div class="typo-card surface relative z-10 w-full max-w-sm max-h-[88vh] overflow-y-auto rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-4">
+    <div class="typo-card surface relative z-10 w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-semibold text-base">Settings & Edit Tools</h3>
+        <h3 id="modal-typo-title" class="font-semibold text-base">Settings & Edit Tools</h3>
         <button id="btn-close-typo" type="button" class="p-1.5 rounded-lg subtle muted" aria-label="Close">✕</button>
       </div>
 
-      <!-- Physical Quick Edit Buttons -->
-      <div class="p-3 rounded-xl subtle flex flex-col gap-2.5">
+      <!-- Physical Quick Edit Buttons (shown only while reading a novel) -->
+      <div id="settings-edit-novel-section" class="p-3 rounded-xl subtle flex flex-col gap-2.5">
         <div class="text-xs font-semibold muted uppercase tracking-wider">Edit Novel</div>
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-settings-add-word" type="button"
@@ -1923,6 +1952,8 @@ ${spineItems.join('\n')}
 
         modalTypoWrap: document.getElementById('modal-typo-wrap'),
         modalTypoBackdrop: document.getElementById('modal-typo-backdrop'),
+        modalTypoTitle: document.getElementById('modal-typo-title'),
+        settingsEditNovelSection: document.getElementById('settings-edit-novel-section'),
         btnTypo: document.getElementById('btn-typo'),
         btnCloseTypo: document.getElementById('btn-close-typo'),
         sliderFontSize: document.getElementById('slider-font-size'),
@@ -3345,9 +3376,53 @@ ${spineItems.join('\n')}
       el.btnCloseRules.addEventListener('click', closeRulesDrawer);
       el.drawerRulesBackdrop.addEventListener('click', closeRulesDrawer);
 
-      el.btnTypo.addEventListener('click', () => el.modalTypoWrap.classList.remove('hidden'));
-      el.btnCloseTypo.addEventListener('click', () => el.modalTypoWrap.classList.add('hidden'));
-      el.modalTypoBackdrop.addEventListener('click', () => el.modalTypoWrap.classList.add('hidden'));
+      const OVERLAY_IDS = [
+        'modal-typo-wrap',
+        'modal-export-wrap',
+        'modal-confirm-wrap',
+        'modal-rename-wrap',
+        'modal-cover-wrap',
+        'drawer-chapters-wrap',
+        'drawer-rules-wrap'
+      ];
+
+      function syncOverlayScrollLock() {
+        const anyOpen = OVERLAY_IDS.some((id) => {
+          const node = document.getElementById(id);
+          return node && !node.classList.contains('hidden');
+        });
+        document.documentElement.classList.toggle('modal-open', anyOpen);
+        document.body.classList.toggle('modal-open', anyOpen);
+      }
+
+      const overlayObserver = new MutationObserver(syncOverlayScrollLock);
+      OVERLAY_IDS.forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) overlayObserver.observe(node, { attributes: true, attributeFilter: ['class'] });
+      });
+
+      document.querySelectorAll('.drawer-backdrop').forEach((bd) => {
+        bd.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+      });
+
+      function openSettingsModal() {
+        const inReader = State.activeView === 'reader';
+        el.settingsEditNovelSection.classList.toggle('hidden', !inReader);
+        el.modalTypoTitle.textContent = inReader ? 'Settings & Edit Tools' : 'Settings';
+        el.modalTypoWrap.classList.remove('preview-transparent');
+        el.modalTypoWrap.classList.remove('hidden');
+        syncOverlayScrollLock();
+      }
+
+      function closeSettingsModal() {
+        el.modalTypoWrap.classList.remove('preview-transparent');
+        el.modalTypoWrap.classList.add('hidden');
+        syncOverlayScrollLock();
+      }
+
+      el.btnTypo.addEventListener('click', openSettingsModal);
+      el.btnCloseTypo.addEventListener('click', closeSettingsModal);
+      el.modalTypoBackdrop.addEventListener('click', closeSettingsModal);
 
       el.btnExportOpen.addEventListener('click', openExportModal);
       el.btnCloseExport.addEventListener('click', () => el.modalExportWrap.classList.add('hidden'));
@@ -3565,7 +3640,7 @@ ${spineItems.join('\n')}
         setView(State.activeView === 'library' ? 'reader' : 'library');
       });
       el.btnBackToReader.addEventListener('click', () => setView('reader'));
-      el.btnLibraryTypo.addEventListener('click', () => el.modalTypoWrap.classList.remove('hidden'));
+      el.btnLibraryTypo.addEventListener('click', openSettingsModal);
 
       el.btnDetailBack.addEventListener('click', () => setView('library'));
       el.btnDetailDelete.addEventListener('click', () => {
@@ -3826,8 +3901,12 @@ ${spineItems.join('\n')}
         }
       });
 
-      // Keyboard navigation (Left/Right arrows only when reading)
+      // Keyboard navigation (Escape closes Settings; Left/Right arrows only when reading)
       document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !el.modalTypoWrap.classList.contains('hidden')) {
+          closeSettingsModal();
+          return;
+        }
         if (State.activeView !== 'reader') return;
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
