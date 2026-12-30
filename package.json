@@ -1,0 +1,8 @@
+{
+  "name": "nreader",
+  "version": "1.0.0",
+  "description": "Universal browser-based EPUB/TXT novel reader with live word rules, paragraph editing, and sliding-window processing",
+  "scripts": {
+    "dev": "npx serve . -l 8000"
+  }
+}
