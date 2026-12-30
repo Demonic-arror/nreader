@@ -1,7 +1,7 @@
 # NReader — Universal Ebook Reader & Live Editor
 
 ## Open in Google Antigravity
-1. Open this project folder (`Novel`) in **Google Antigravity**.
+1. Open this project folder (`NReader`) in **Google Antigravity**.
 2. `AGENTS.md` is included so Antigravity automatically has the full architecture and feature context.
 
 ## Run Locally
