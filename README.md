@@ -113,12 +113,17 @@ Then visit `http://localhost:8000` (or `http://<your-PC-IP>:8000` on the same Wi
 
 ---
 
-## Install as an App (PWA)
+## Install as an App ($0 Free — All Platforms)
 
-When hosted on any `https://` URL (or `localhost`):
-- **iPhone / iPad (Safari):** **Share** → **Add to Home Screen** → **Add**
+### Web / PWA (iPhone, Android, Windows, Mac)
+Open **[https://demonic-arror.github.io/nreader/](https://demonic-arror.github.io/nreader/)** (or `localhost` when running locally):
+- **iPhone / iPad (Safari):** **Share** → **Add to Home Screen** → **Add** *(100% free & offline)*
 - **Android (Chrome / Edge):** **⋮ Menu** → **Install app** (or **Add to Home screen**)
 - **Windows / Mac (Chrome / Edge):** Click the **Install** icon in the address bar
+
+### Direct Installers (GitHub Releases — $0)
+- **Android (`NReader-android.apk`):** Built automatically via **Capacitor** in [GitHub Actions](.github/workflows/build-android.yml) — download from [Releases](https://github.com/Demonic-arror/nreader/releases).
+- **Windows PC (`NReader-windows-setup.exe`):** Built automatically via **Tauri v2** in [GitHub Actions](.github/workflows/build-windows.yml) — lightweight WebView2 installer, download from [Releases](https://github.com/Demonic-arror/nreader/releases).
 
 ---
 
