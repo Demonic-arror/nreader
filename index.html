@@ -214,6 +214,17 @@
     .font-nunito { font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .font-mono-reader { font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace; }
 
+    /* Prevent iOS Safari auto-zoom when focusing form inputs/textareas/selects */
+    @media (max-width: 767px) {
+      input[type="text"],
+      input[type="search"],
+      input[type="password"],
+      textarea,
+      select {
+        font-size: 16px !important;
+      }
+    }
+
     /* Custom subtle scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -682,8 +693,9 @@
         </div>
         <div class="flex items-center gap-1.5">
           <span id="custom-bg-swatch" class="w-7 h-8 rounded-lg border bdr shrink-0" style="background-color: var(--bg-page)"></span>
-          <input id="input-custom-bg" type="text" maxlength="7" placeholder="Hex code (e.g. 000, 1a1a1a)"
-            class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bdr surface text-xs font-mono outline-none focus:ring-2 focus:ring-amber-500" />
+          <input id="input-custom-bg" type="text" maxlength="7" placeholder="Hex code (e.g. 000)"
+            autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+            class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bdr surface text-base sm:text-xs font-mono outline-none focus:ring-2 focus:ring-amber-500" />
           <button id="btn-apply-bg" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white shrink-0" style="background-color: var(--accent)">Apply</button>
           <button id="btn-clear-bg" type="button" class="px-2 py-1.5 rounded-lg border bdr surface text-xs muted shrink-0" title="Reset custom color">Reset</button>
         </div>
