@@ -588,6 +588,41 @@
     </form>
   </div>
 
+  <!-- In-Page Change Cover Modal -->
+  <div id="modal-cover-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="modal-cover-backdrop" class="drawer-backdrop fixed inset-0"></div>
+    <div class="surface relative z-10 w-full max-w-sm rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-base">Change Cover</h3>
+        <button id="btn-close-cover" type="button" class="p-1 rounded-lg subtle muted" aria-label="Close">✕</button>
+      </div>
+      <div id="cover-preview-box" class="w-28 h-40 mx-auto rounded-xl overflow-hidden flex items-center justify-center select-none"></div>
+      <div class="flex flex-col gap-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-cover-none" type="button"
+            class="py-2 px-3 rounded-xl border bdr text-xs font-semibold hover:opacity-90">
+            No Background
+          </button>
+          <label for="input-cover-file"
+            class="py-2 px-3 rounded-xl text-xs font-semibold text-white text-center cursor-pointer hover:opacity-90"
+            style="background-color: var(--accent)">
+            Upload Image
+            <input id="input-cover-file" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
+        <div>
+          <div class="text-[11px] font-medium muted mb-1.5">Optional solid cover color</div>
+          <div id="cover-color-swatches" class="flex items-center gap-2 flex-wrap"></div>
+        </div>
+        <div id="cover-status-msg" class="hidden text-[11px] muted"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1 border-t bdr">
+        <button id="btn-cancel-cover" type="button" class="px-3.5 py-1.5 rounded-lg border bdr surface text-xs font-medium">Cancel</button>
+        <button id="btn-save-cover" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white" style="background-color: var(--accent)">Save Cover</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full shadow-lg text-xs sm:text-sm font-medium text-white bg-zinc-900/95"></div>
 
@@ -1458,7 +1493,11 @@ ${spineItems.join('\n')}
         toastTimer: null,
         activeView: 'reader',
         libraryQuery: '',
-        librarySort: 'recent'
+        librarySort: 'recent',
+        scrollSaveTimer: null,
+        isRestoringScroll: false,
+        coverEditingBookId: null,
+        coverDraft: { type: 'none' }
       };
 
       const el = {
@@ -1481,6 +1520,16 @@ ${spineItems.join('\n')}
         inputRenameAuthor: document.getElementById('input-rename-author'),
         btnCloseRename: document.getElementById('btn-close-rename'),
         btnCancelRename: document.getElementById('btn-cancel-rename'),
+        modalCoverWrap: document.getElementById('modal-cover-wrap'),
+        modalCoverBackdrop: document.getElementById('modal-cover-backdrop'),
+        btnCloseCover: document.getElementById('btn-close-cover'),
+        btnCancelCover: document.getElementById('btn-cancel-cover'),
+        btnSaveCover: document.getElementById('btn-save-cover'),
+        btnCoverNone: document.getElementById('btn-cover-none'),
+        inputCoverFile: document.getElementById('input-cover-file'),
+        coverPreviewBox: document.getElementById('cover-preview-box'),
+        coverColorSwatches: document.getElementById('cover-color-swatches'),
+        coverStatusMsg: document.getElementById('cover-status-msg'),
         headerBookTitle: document.getElementById('header-book-title'),
         headerFormatBadge: document.getElementById('header-format-badge'),
         headerWindowStatus: document.getElementById('header-window-status'),
@@ -1959,17 +2008,255 @@ ${spineItems.join('\n')}
         });
       }
 
+      const COVER_COLOR_PRESETS = ['#9a3412', '#1e3a5f', '#2f5233', '#5c4033', '#5b3a66', '#27272a'];
+
+      function normalizeCover(raw) {
+        if (!raw || typeof raw !== 'object') return { type: 'none' };
+        if (raw.type === 'image' && typeof raw.value === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(raw.value)) {
+          return { type: 'image', value: raw.value };
+        }
+        if (raw.type === 'color' && typeof raw.value === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.value)) {
+          return { type: 'color', value: raw.value };
+        }
+        return { type: 'none' };
+      }
+
+      function getBookInitials(title) {
+        const words = String(title || 'N').trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return 'N';
+        if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+        return (words[0][0] + words[1][0]).toUpperCase();
+      }
+
+      function renderCoverVisual(container, coverRaw, title, isLarge = false) {
+        const cover = normalizeCover(coverRaw);
+        container.innerHTML = '';
+        container.style.background = 'transparent';
+        container.style.backgroundColor = 'transparent';
+        container.style.border = 'none';
+        container.style.color = 'var(--text-muted)';
+
+        if (cover.type === 'image') {
+          const img = document.createElement('img');
+          img.src = cover.value;
+          img.alt = title ? `${title} cover` : 'Novel cover';
+          img.loading = 'lazy';
+          img.className = 'w-full h-full object-cover block';
+          container.appendChild(img);
+          container.style.border = '1px solid var(--border-color)';
+          return;
+        }
+
+        if (cover.type === 'color') {
+          container.style.backgroundColor = cover.value;
+          container.style.color = '#ffffff';
+          const span = document.createElement('span');
+          span.className = isLarge ? 'font-serif font-bold text-3xl tracking-tight' : 'font-serif font-bold text-lg tracking-tight';
+          span.textContent = getBookInitials(title);
+          container.appendChild(span);
+          return;
+        }
+
+        // Default: no background cover (transparent, clean minimal outline)
+        container.style.border = '1px dashed var(--border-color)';
+        const wrap = document.createElement('div');
+        wrap.className = 'flex flex-col items-center justify-center gap-1 px-1 text-center';
+        wrap.innerHTML = `<svg class="${isLarge ? 'w-7 h-7' : 'w-5 h-5'} opacity-60" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>`;
+        const label = document.createElement('span');
+        label.className = isLarge ? 'text-[11px] font-medium opacity-70' : 'text-[9px] font-medium uppercase tracking-wide opacity-65';
+        label.textContent = isLarge ? 'No background' : getBookInitials(title);
+        wrap.appendChild(label);
+        container.appendChild(wrap);
+      }
+
+      function compressCoverImage(file) {
+        return new Promise((resolve, reject) => {
+          if (!file || !/^image\//i.test(file.type || '')) {
+            reject(new Error('Please choose a valid image file.'));
+            return;
+          }
+          if (file.size > 12 * 1024 * 1024) {
+            reject(new Error('Image is too large (max 12 MB).'));
+            return;
+          }
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not read the selected image.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+            img.onload = () => {
+              const maxW = 360;
+              const maxH = 540;
+              const scale = Math.min(1, maxW / img.width, maxH / img.height);
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                reject(new Error('Image compression is unavailable in this browser.'));
+                return;
+              }
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+              resolve(dataUrl);
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function getBookProgressStats(book) {
+        const totalCh = Math.max(1, book?.chapters?.length || 1);
+        const chIdx = Math.max(0, Math.min(book?.progress?.chapterIndex || 0, totalCh - 1));
+        const scrollRatio = Math.max(0, Math.min(1, Number(book?.progress?.scrollRatio) || 0));
+        const paraIdx = Math.max(0, Math.floor(Number(book?.progress?.paragraphIndex) || 0));
+        const fraction = Math.max(0, Math.min(1, (chIdx + scrollRatio) / totalCh));
+        const pct = Math.round(fraction * 100);
+        const hasStarted = chIdx > 0 || scrollRatio > 0.02 || paraIdx > 0;
+        return { totalCh, chIdx, curCh: chIdx + 1, scrollRatio, paraIdx, fraction, pct, hasStarted };
+      }
+
+      function captureReadingProgress(saveNow = false) {
+        if (State.activeView !== 'reader' || State.isRestoringScroll) return;
+        const book = State.activeBook;
+        if (!book || !book.chapters || !book.chapters.length) return;
+
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const scrollRatio = maxScroll > 0 ? Math.max(0, Math.min(1, window.scrollY / maxScroll)) : 0;
+
+        let paragraphIndex = 0;
+        if (window.scrollY > 40) {
+          const blocks = el.chapterContent.querySelectorAll('.para-block');
+          for (let i = 0; i < blocks.length; i++) {
+            const rect = blocks[i].getBoundingClientRect();
+            if (rect.bottom > 68) {
+              paragraphIndex = Number(blocks[i].dataset.pIdx || i);
+              break;
+            }
+          }
+        }
+
+        if (!book.progress) book.progress = { chapterIndex: 0, scrollRatio: 0, paragraphIndex: 0 };
+        book.progress.scrollRatio = Number(scrollRatio.toFixed(4));
+        book.progress.paragraphIndex = paragraphIndex;
+        book.progress.updatedAt = Date.now();
+
+        if (saveNow) {
+          if (State.scrollSaveTimer) {
+            clearTimeout(State.scrollSaveTimer);
+            State.scrollSaveTimer = null;
+          }
+          Storage.saveBook(book);
+          return;
+        }
+
+        if (State.scrollSaveTimer) clearTimeout(State.scrollSaveTimer);
+        State.scrollSaveTimer = setTimeout(() => {
+          State.scrollSaveTimer = null;
+          if (State.activeBook && State.activeBook.id === book.id) {
+            Storage.saveBook(book);
+          }
+        }, 300);
+      }
+
+      function restoreReadingProgress(book) {
+        if (!book || !book.progress) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+          return;
+        }
+        const targetPara = Math.max(0, Math.floor(Number(book.progress.paragraphIndex) || 0));
+        const targetRatio = Math.max(0, Math.min(1, Number(book.progress.scrollRatio) || 0));
+
+        State.isRestoringScroll = true;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (targetPara > 0) {
+              const targetEl = el.chapterContent.querySelector(`.para-block[data-p-idx="${targetPara}"]`);
+              if (targetEl) {
+                const top = Math.max(0, window.scrollY + targetEl.getBoundingClientRect().top - 72);
+                window.scrollTo({ top, behavior: 'auto' });
+                setTimeout(() => { State.isRestoringScroll = false; }, 120);
+                return;
+              }
+            }
+            if (targetRatio > 0.01) {
+              const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+              window.scrollTo({ top: Math.round(maxScroll * targetRatio), behavior: 'auto' });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+            setTimeout(() => { State.isRestoringScroll = false; }, 120);
+          });
+        });
+      }
+
+      function renderCoverPreview() {
+        const book = State.books.find((b) => b.id === State.coverEditingBookId);
+        renderCoverVisual(el.coverPreviewBox, State.coverDraft, book?.title || 'N', true);
+        const isNone = State.coverDraft.type === 'none';
+        el.btnCoverNone.style.borderColor = isNone ? 'var(--accent)' : 'var(--border-color)';
+        el.btnCoverNone.style.backgroundColor = isNone ? 'var(--accent-soft)' : 'transparent';
+        el.btnCoverNone.style.color = isNone ? 'var(--accent)' : 'var(--text-main)';
+
+        el.coverColorSwatches.innerHTML = '';
+        for (const hex of COVER_COLOR_PRESETS) {
+          const sw = document.createElement('button');
+          sw.type = 'button';
+          const active = State.coverDraft.type === 'color' && State.coverDraft.value === hex;
+          sw.className = 'w-8 h-8 rounded-lg transition';
+          sw.style.backgroundColor = hex;
+          sw.style.outline = active ? '2px solid var(--accent)' : '1px solid var(--border-color)';
+          sw.style.outlineOffset = active ? '2px' : '0px';
+          sw.setAttribute('aria-label', `Cover color ${hex}`);
+          sw.addEventListener('click', () => {
+            State.coverDraft = { type: 'color', value: hex };
+            el.coverStatusMsg.classList.add('hidden');
+            renderCoverPreview();
+          });
+          el.coverColorSwatches.appendChild(sw);
+        }
+      }
+
+      function openCoverModal(book) {
+        if (!book) return;
+        State.coverEditingBookId = book.id;
+        State.coverDraft = normalizeCover(book.cover);
+        el.inputCoverFile.value = '';
+        el.coverStatusMsg.classList.add('hidden');
+        renderCoverPreview();
+        el.modalCoverWrap.classList.remove('hidden');
+      }
+
+      function closeCoverModal() {
+        el.modalCoverWrap.classList.add('hidden');
+        State.coverEditingBookId = null;
+      }
+
       async function jumpToChapter(idx) {
         const book = State.activeBook;
         if (!book) return;
         if (idx < 0 || idx >= book.chapters.length) return;
+        if (State.scrollSaveTimer) {
+          clearTimeout(State.scrollSaveTimer);
+          State.scrollSaveTimer = null;
+        }
         book.progress.chapterIndex = idx;
+        book.progress.scrollRatio = 0;
+        book.progress.paragraphIndex = 0;
+        book.progress.updatedAt = Date.now();
         await Storage.saveBook(book);
         renderActiveBook(true);
       }
 
       function setView(viewName) {
-        State.activeView = viewName === 'library' ? 'library' : 'reader';
+        const nextView = viewName === 'library' ? 'library' : 'reader';
+        if (State.activeView === 'reader' && nextView === 'library') {
+          captureReadingProgress(true);
+        }
+        State.activeView = nextView;
         const isLib = State.activeView === 'library';
         el.libraryView.classList.toggle('hidden', !isLib);
         el.readerMain.classList.toggle('hidden', isLib);
@@ -1979,6 +2266,7 @@ ${spineItems.join('\n')}
           renderLibraryView();
         } else {
           applyTypographyPrefs();
+          if (State.activeBook) restoreReadingProgress(State.activeBook);
         }
         el.btnOpenLibraryView.style.borderColor = isLib ? 'var(--accent)' : 'var(--border-color)';
         el.btnOpenLibraryView.style.backgroundColor = isLib ? 'var(--accent-soft)' : 'var(--bg-surface)';
@@ -2011,9 +2299,7 @@ ${spineItems.join('\n')}
           if (sort === 'title') return (a.title || '').localeCompare(b.title || '');
           if (sort === 'chapters') return (b.chapters?.length || 0) - (a.chapters?.length || 0);
           if (sort === 'progress') {
-            const pa = ((a.progress?.chapterIndex || 0) + 1) / Math.max(1, a.chapters?.length || 1);
-            const pb = ((b.progress?.chapterIndex || 0) + 1) / Math.max(1, b.chapters?.length || 1);
-            return pb - pa;
+            return getBookProgressStats(b).fraction - getBookProgressStats(a).fraction;
           }
           return (b.lastOpenedAt || b.createdAt || 0) - (a.lastOpenedAt || a.createdAt || 0);
         });
@@ -2037,9 +2323,7 @@ ${spineItems.join('\n')}
 
         for (const b of list) {
           const isCurrent = State.activeBook && State.activeBook.id === b.id;
-          const totalCh = Math.max(1, b.chapters?.length || 1);
-          const curCh = Math.min(totalCh, (b.progress?.chapterIndex || 0) + 1);
-          const pct = Math.round((curCh / totalCh) * 100);
+          const prog = getBookProgressStats(b);
           const ruleCount = (b.rules || []).length;
           const editCount = Object.keys(b.paragraphEdits || {}).length;
 
@@ -2048,41 +2332,59 @@ ${spineItems.join('\n')}
           if (isCurrent) card.style.borderColor = 'var(--accent)';
 
           const top = document.createElement('div');
-          top.className = 'flex flex-col gap-1.5';
-          top.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
+          top.className = 'flex items-start gap-3';
+
+          const coverBtn = document.createElement('button');
+          coverBtn.type = 'button';
+          coverBtn.className = 'w-16 h-24 shrink-0 rounded-xl overflow-hidden flex items-center justify-center hover:opacity-90 transition';
+          coverBtn.title = 'Change cover';
+          coverBtn.setAttribute('aria-label', `Change cover for ${b.title}`);
+          renderCoverVisual(coverBtn, b.cover, b.title, false);
+          coverBtn.addEventListener('click', () => openCoverModal(b));
+
+          const meta = document.createElement('div');
+          meta.className = 'flex-1 min-w-0 flex flex-col gap-1';
+          meta.innerHTML = `
+            <div class="flex items-center justify-between gap-1.5 flex-wrap">
               <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full subtle muted">${escapeHtml(b.format === 'demo' ? 'DEMO' : b.format)}</span>
               ${isCurrent ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent)">READING</span>' : ''}
             </div>
-            <h3 class="font-bold text-base leading-snug line-clamp-2 mt-1">${escapeHtml(b.title)}</h3>
+            <h3 class="font-bold text-base leading-snug line-clamp-2 mt-0.5">${escapeHtml(b.title)}</h3>
             <div class="text-xs muted truncate">${escapeHtml(b.author || 'Unknown Author')}</div>
           `;
+          top.append(coverBtn, meta);
 
           const stats = document.createElement('div');
           stats.className = 'flex flex-col gap-1.5';
           stats.innerHTML = `
             <div class="flex items-center justify-between text-[11px] muted">
-              <span>Ch ${curCh} of ${totalCh}</span>
-              <span>${pct}%</span>
+              <span>Ch ${prog.curCh} of ${prog.totalCh}</span>
+              <span>${prog.pct}% read</span>
             </div>
             <div class="w-full h-1.5 rounded-full subtle overflow-hidden">
-              <div class="h-full rounded-full" style="width: ${pct}%; background-color: var(--accent)"></div>
+              <div class="h-full rounded-full" style="width: ${prog.pct}%; background-color: var(--accent)"></div>
             </div>
             <div class="text-[11px] muted mt-0.5">${ruleCount} word ${ruleCount === 1 ? 'rule' : 'rules'} • ${editCount} edited ${editCount === 1 ? 'para' : 'paras'}</div>
           `;
 
           const actions = document.createElement('div');
-          actions.className = 'flex items-center gap-1.5 pt-2 border-t bdr';
+          actions.className = 'flex items-center gap-1.5 pt-2 border-t bdr flex-wrap';
 
           const btnOpen = document.createElement('button');
           btnOpen.type = 'button';
-          btnOpen.className = 'flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-white';
+          btnOpen.className = 'flex-1 min-w-[84px] py-1.5 px-3 rounded-xl text-xs font-semibold text-white';
           btnOpen.style.backgroundColor = 'var(--accent)';
-          btnOpen.textContent = curCh > 1 ? 'Continue' : 'Read';
+          btnOpen.textContent = prog.hasStarted ? 'Continue' : 'Read';
           btnOpen.addEventListener('click', () => {
             selectBook(b.id);
             setView('reader');
           });
+
+          const btnCover = document.createElement('button');
+          btnCover.type = 'button';
+          btnCover.className = 'py-1.5 px-2.5 rounded-xl border bdr subtle text-xs font-medium hover:opacity-90';
+          btnCover.textContent = 'Cover';
+          btnCover.addEventListener('click', () => openCoverModal(b));
 
           const btnRename = document.createElement('button');
           btnRename.type = 'button';
@@ -2090,7 +2392,7 @@ ${spineItems.join('\n')}
           btnRename.textContent = 'Rename';
           btnRename.addEventListener('click', () => openRenameModal(b));
 
-          actions.append(btnOpen, btnRename);
+          actions.append(btnOpen, btnCover, btnRename);
 
           if (State.books.length > 1) {
             const btnDel = document.createElement('button');
@@ -2135,9 +2437,10 @@ ${spineItems.join('\n')}
           info.className = 'text-left flex-1 min-w-0';
           const editCount = Object.keys(b.paragraphEdits || {}).length;
           const ruleCount = (b.rules || []).length;
+          const prog = getBookProgressStats(b);
           info.innerHTML = `
             <div class="font-semibold text-sm truncate">${escapeHtml(b.title)}</div>
-            <div class="text-[11px] muted mt-0.5">${b.chapters.length} ch • ${ruleCount} rules • ${editCount} edits • Ch ${(b.progress?.chapterIndex || 0) + 1}</div>
+            <div class="text-[11px] muted mt-0.5">${b.chapters.length} ch • ${prog.pct}% read • ${ruleCount} rules • ${editCount} edits • Ch ${prog.curCh}</div>
           `;
           info.addEventListener('click', () => {
             selectBook(b.id);
@@ -2448,12 +2751,16 @@ ${spineItems.join('\n')}
       function selectBook(id) {
         const found = State.books.find((b) => b.id === id);
         if (!found) return;
+        if (State.activeBook && State.activeBook.id !== found.id) {
+          captureReadingProgress(true);
+        }
         found.lastOpenedAt = Date.now();
         Storage.saveBook(found);
         State.activeBook = found;
         State.prefs.lastBookId = found.id;
         Storage.savePrefs(State.prefs);
-        renderActiveBook(true);
+        renderActiveBook(false);
+        restoreReadingProgress(found);
       }
 
       // Wire up controls
@@ -2733,6 +3040,48 @@ ${spineItems.join('\n')}
         showToast('Novel renamed');
       });
 
+      // Change cover modal events
+      el.btnCloseCover.addEventListener('click', closeCoverModal);
+      el.btnCancelCover.addEventListener('click', closeCoverModal);
+      el.modalCoverBackdrop.addEventListener('click', closeCoverModal);
+      el.btnCoverNone.addEventListener('click', () => {
+        State.coverDraft = { type: 'none' };
+        el.coverStatusMsg.classList.add('hidden');
+        renderCoverPreview();
+      });
+      el.inputCoverFile.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        el.coverStatusMsg.textContent = 'Resizing cover image for fast low-RAM loading...';
+        el.coverStatusMsg.classList.remove('hidden');
+        try {
+          const dataUrl = await compressCoverImage(file);
+          State.coverDraft = { type: 'image', value: dataUrl };
+          el.coverStatusMsg.textContent = 'Cover ready — tap Save Cover to apply.';
+          renderCoverPreview();
+        } catch (err) {
+          el.coverStatusMsg.textContent = err.message || 'Could not load cover image.';
+        } finally {
+          el.inputCoverFile.value = '';
+        }
+      });
+      el.btnSaveCover.addEventListener('click', async () => {
+        const book = State.books.find((b) => b.id === State.coverEditingBookId);
+        if (!book) return;
+        book.cover = normalizeCover(State.coverDraft);
+        await Storage.saveBook(book);
+        closeCoverModal();
+        renderLibraryView();
+        showToast(book.cover.type === 'none' ? 'Cover reset to no background' : 'Cover updated');
+      });
+
+      // Auto-save reading scroll position (debounced + immediate on hide/leave for iPhone Safari)
+      window.addEventListener('scroll', () => captureReadingProgress(false), { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') captureReadingProgress(true);
+      });
+      window.addEventListener('pagehide', () => captureReadingProgress(true));
+
       // File import & drag/drop (drawer)
       el.fileImportInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length) handleFilesImport(e.target.files, false);
@@ -2782,7 +3131,8 @@ ${spineItems.join('\n')}
           bookTitle: book.title,
           rules: book.rules || [],
           paragraphEdits: book.paragraphEdits || {},
-          progress: book.progress || { chapterIndex: 0, scrollRatio: 0 },
+          progress: book.progress || { chapterIndex: 0, scrollRatio: 0, paragraphIndex: 0 },
+          cover: normalizeCover(book.cover),
           readerPrefs: State.prefs
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2806,6 +3156,11 @@ ${spineItems.join('\n')}
           }
           if (parsed.progress && typeof parsed.progress.chapterIndex === 'number') {
             book.progress.chapterIndex = Math.max(0, Math.min(parsed.progress.chapterIndex, book.chapters.length - 1));
+            book.progress.scrollRatio = Math.max(0, Math.min(1, Number(parsed.progress.scrollRatio) || 0));
+            book.progress.paragraphIndex = Math.max(0, Math.floor(Number(parsed.progress.paragraphIndex) || 0));
+          }
+          if (parsed.cover) {
+            book.cover = normalizeCover(parsed.cover);
           }
           if (parsed.readerPrefs) {
             State.prefs = Object.assign(State.prefs, parsed.readerPrefs);
@@ -2815,7 +3170,8 @@ ${spineItems.join('\n')}
           book.rulesVersion = (book.rulesVersion || 1) + 1;
           await Storage.saveBook(book);
           el.modalExportWrap.classList.add('hidden');
-          renderActiveBook(true);
+          renderActiveBook(false);
+          restoreReadingProgress(book);
           showToast('Backup restored & applied live');
         } catch {
           showToast('Could not read backup JSON file.');
@@ -2851,6 +3207,7 @@ ${spineItems.join('\n')}
         const preferred = saved.find((b) => b.id === State.prefs.lastBookId) || saved[0];
         State.activeBook = preferred;
         renderActiveBook(false);
+        restoreReadingProgress(preferred);
       }
 
       boot();
