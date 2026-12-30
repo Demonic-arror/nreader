@@ -752,6 +752,10 @@
             <input id="input-cover-file" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
+        <button id="btn-cover-epub" type="button"
+          class="hidden w-full py-2 px-3 rounded-xl border bdr surface text-xs font-semibold hover:opacity-90">
+          Use EPUB Cover
+        </button>
         <div>
           <div class="text-[11px] font-medium muted mb-1.5">Optional solid cover color</div>
           <div id="cover-color-swatches" class="flex items-center gap-2 flex-wrap"></div>
@@ -1232,6 +1236,131 @@
         return parts.join('/');
       }
 
+      function findZipFile(zip, targetPath) {
+        if (!zip || !targetPath) return null;
+        const clean = decodeURIComponent(String(targetPath).split('#')[0]).replace(/^\/+/, '');
+        const direct = zip.file(clean);
+        if (direct && !direct.dir) return direct;
+        const lower = clean.toLowerCase();
+        const key = Object.keys(zip.files).find((k) => !zip.files[k].dir && k.replace(/^\/+/, '').toLowerCase() === lower);
+        return key ? zip.files[key] : null;
+      }
+
+      function inferImageMime(path, fallback) {
+        if (fallback && /^image\//i.test(fallback)) return fallback;
+        const lower = String(path || '').toLowerCase();
+        if (lower.endsWith('.png')) return 'image/png';
+        if (lower.endsWith('.webp')) return 'image/webp';
+        if (lower.endsWith('.gif')) return 'image/gif';
+        return 'image/jpeg';
+      }
+
+      async function findEpubCoverEntry(zip, opfPath, opfDoc, manifest) {
+        // 1. EPUB 3: manifest item with properties="cover-image"
+        const manifestItems = Array.from(opfDoc.querySelectorAll('manifest item'));
+        for (const item of manifestItems) {
+          const props = (item.getAttribute('properties') || '').split(/\s+/);
+          const mt = item.getAttribute('media-type') || '';
+          if (props.includes('cover-image') && item.getAttribute('href') && /^image\//i.test(mt || 'image/')) {
+            const resolved = resolveRelativePath(opfPath, item.getAttribute('href'));
+            const zf = findZipFile(zip, resolved);
+            if (zf) return { file: zf, mime: inferImageMime(resolved, mt) };
+          }
+        }
+
+        // 2. EPUB 2: <meta name="cover" content="id-or-href">
+        const metaCover = opfDoc.querySelector('metadata meta[name="cover"]');
+        const coverRef = metaCover && metaCover.getAttribute('content');
+        if (coverRef) {
+          const mItem = manifest.get(coverRef);
+          const candidateHref = mItem ? mItem.href : coverRef;
+          const resolved = resolveRelativePath(opfPath, candidateHref);
+          const zf = findZipFile(zip, resolved);
+          if (zf && /\.(jpe?g|png|webp|gif)$/i.test(resolved)) {
+            return { file: zf, mime: inferImageMime(resolved, mItem?.mediaType) };
+          }
+        }
+
+        // 3. Cover XHTML wrapper (cover.xhtml, titlepage.xhtml, id containing "cover", or first spine item)
+        const htmlCandidates = [];
+        for (const item of manifestItems) {
+          const id = (item.getAttribute('id') || '').toLowerCase();
+          const href = item.getAttribute('href') || '';
+          const mt = (item.getAttribute('media-type') || '').toLowerCase();
+          if ((mt.includes('html') || /\.x?html?$/i.test(href)) && (id.includes('cover') || /(^|\/)(cover|titlepage)\.x?html?$/i.test(href))) {
+            htmlCandidates.push(resolveRelativePath(opfPath, href));
+          }
+        }
+        const firstRef = opfDoc.querySelector('spine itemref');
+        if (firstRef) {
+          const firstItem = manifest.get(firstRef.getAttribute('idref'));
+          if (firstItem && firstItem.href) {
+            htmlCandidates.push(resolveRelativePath(opfPath, firstItem.href));
+          }
+        }
+        for (const pagePath of htmlCandidates) {
+          const pageFile = findZipFile(zip, pagePath);
+          if (!pageFile) continue;
+          try {
+            const xhtml = await pageFile.async('string');
+            const doc = new DOMParser().parseFromString(xhtml, 'text/html');
+            const imgEl = doc.querySelector('img[src], image[href], image[xlink\\:href]');
+            const src = imgEl && (imgEl.getAttribute('src') || imgEl.getAttribute('href') || imgEl.getAttribute('xlink:href'));
+            if (src && !/^https?:/i.test(src)) {
+              const resolvedImg = resolveRelativePath(pagePath, src);
+              const imgFile = findZipFile(zip, resolvedImg);
+              if (imgFile && /\.(jpe?g|png|webp|gif)$/i.test(resolvedImg)) {
+                return { file: imgFile, mime: inferImageMime(resolvedImg, '') };
+              }
+            }
+          } catch { /* ignore malformed cover page */ }
+        }
+
+        // 4. Fallback: any image entry named cover.*
+        const fallbackKey = Object.keys(zip.files).find((k) => !zip.files[k].dir && /(^|\/)cover\.(jpe?g|png|webp|gif)$/i.test(k));
+        if (fallbackKey) {
+          return { file: zip.files[fallbackKey], mime: inferImageMime(fallbackKey, '') };
+        }
+        return null;
+      }
+
+      async function extractCoverFromEpubBuffer(arrayBuffer) {
+        if (!arrayBuffer || typeof JSZip === 'undefined') return null;
+        try {
+          const zip = await JSZip.loadAsync(arrayBuffer);
+          const containerFile = findZipFile(zip, 'META-INF/container.xml');
+          let opfPath = '';
+          if (containerFile) {
+            const containerXml = await containerFile.async('string');
+            const doc = new DOMParser().parseFromString(containerXml, 'application/xml');
+            const rootfile = doc.querySelector('rootfile');
+            if (rootfile) opfPath = rootfile.getAttribute('full-path') || '';
+          }
+          if (!opfPath) {
+            opfPath = Object.keys(zip.files).find((f) => f.toLowerCase().endsWith('.opf')) || '';
+          }
+          const opfFile = findZipFile(zip, opfPath);
+          if (!opfFile) return null;
+          const opfXml = await opfFile.async('string');
+          const opfDoc = new DOMParser().parseFromString(opfXml, 'application/xml');
+          const manifest = new Map();
+          opfDoc.querySelectorAll('manifest item').forEach((item) => {
+            manifest.set(item.getAttribute('id'), {
+              href: item.getAttribute('href'),
+              mediaType: item.getAttribute('media-type') || ''
+            });
+          });
+          const found = await findEpubCoverEntry(zip, opfPath, opfDoc, manifest);
+          if (!found) return null;
+          const ab = await found.file.async('arraybuffer');
+          const blob = new Blob([ab], { type: found.mime });
+          const dataUrl = await compressCoverImage(blob);
+          return { type: 'image', value: dataUrl };
+        } catch {
+          return null;
+        }
+      }
+
       async function parseEpubFile(file) {
         if (typeof JSZip === 'undefined') {
           throw new Error('EPUB library failed to load. Please check your internet connection.');
@@ -1260,10 +1389,11 @@
         const titleEl = opfDoc.querySelector('metadata title, metadata dc\\:title, title');
         const authorEl = opfDoc.querySelector('metadata creator, metadata dc\\:creator, creator');
         const descEl = opfDoc.querySelector('metadata description, metadata dc\\:description, description');
-        const subjectEl = opfDoc.querySelector('metadata subject, metadata dc\\:subject, subject');
+        const subjectEls = Array.from(opfDoc.querySelectorAll('metadata subject, metadata dc\\:subject, subject'));
         const bookTitle = (titleEl && titleEl.textContent.trim()) || file.name.replace(/\.epub$/i, '');
         const bookAuthor = (authorEl && authorEl.textContent.trim()) || 'Unknown Author';
-        const bookGenre = (subjectEl && subjectEl.textContent.trim()) || '';
+        const uniqueSubjects = Array.from(new Set(subjectEls.map((el) => (el.textContent || '').trim()).filter(Boolean)));
+        const bookGenre = uniqueSubjects.slice(0, 6).join(', ');
         let bookDescription = '';
         if (descEl && descEl.textContent) {
           const rawDesc = descEl.textContent.trim();
@@ -1311,6 +1441,20 @@
           throw new Error('No readable text chapters were found in this EPUB.');
         }
 
+        // Extract embedded EPUB cover image (EPUB 3, EPUB 2, cover XHTML, or cover.*)
+        let extractedCover = { type: 'none' };
+        try {
+          const coverEntry = await findEpubCoverEntry(zip, opfPath, opfDoc, manifest);
+          if (coverEntry) {
+            const coverBuf = await coverEntry.file.async('arraybuffer');
+            const coverBlob = new Blob([coverBuf], { type: coverEntry.mime });
+            const dataUrl = await compressCoverImage(coverBlob);
+            extractedCover = { type: 'image', value: dataUrl };
+          }
+        } catch {
+          extractedCover = { type: 'none' };
+        }
+
         return {
           id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
           title: bookTitle,
@@ -1318,6 +1462,8 @@
           genre: bookGenre,
           status: 'Ongoing',
           description: bookDescription,
+          cover: extractedCover,
+          coverAutoChecked: true,
           format: 'epub',
           rawEpubBuffer: arrayBuffer,
           createdAt: Date.now(),
@@ -1715,6 +1861,7 @@ ${spineItems.join('\n')}
         btnCancelCover: document.getElementById('btn-cancel-cover'),
         btnSaveCover: document.getElementById('btn-save-cover'),
         btnCoverNone: document.getElementById('btn-cover-none'),
+        btnCoverEpub: document.getElementById('btn-cover-epub'),
         inputCoverFile: document.getElementById('input-cover-file'),
         coverPreviewBox: document.getElementById('cover-preview-box'),
         coverColorSwatches: document.getElementById('cover-color-swatches'),
@@ -2260,8 +2407,9 @@ ${spineItems.join('\n')}
 
       function compressCoverImage(file) {
         return new Promise((resolve, reject) => {
-          if (!file || !/^image\//i.test(file.type || '')) {
-            reject(new Error('Please choose a valid image file.'));
+          const mime = file && (file.type || '');
+          if (!file || (mime && !/^image\/(jpeg|jpg|png|webp|gif)$/i.test(mime))) {
+            reject(new Error('Please choose a valid image file (JPG, PNG, WebP).'));
             return;
           }
           if (file.size > 12 * 1024 * 1024) {
@@ -2413,6 +2561,7 @@ ${spineItems.join('\n')}
         if (!book) return;
         State.coverEditingBookId = book.id;
         State.coverDraft = normalizeCover(book.cover);
+        el.btnCoverEpub.classList.toggle('hidden', !book.rawEpubBuffer);
         el.inputCoverFile.value = '';
         el.coverStatusMsg.classList.add('hidden');
         renderCoverPreview();
@@ -3522,6 +3671,20 @@ ${spineItems.join('\n')}
         el.coverStatusMsg.classList.add('hidden');
         renderCoverPreview();
       });
+      el.btnCoverEpub.addEventListener('click', async () => {
+        const book = State.books.find((b) => b.id === State.coverEditingBookId);
+        if (!book || !book.rawEpubBuffer) return;
+        el.coverStatusMsg.textContent = 'Reading cover from EPUB file...';
+        el.coverStatusMsg.classList.remove('hidden');
+        const extracted = await extractCoverFromEpubBuffer(book.rawEpubBuffer);
+        if (extracted) {
+          State.coverDraft = extracted;
+          renderCoverPreview();
+          el.coverStatusMsg.textContent = 'EPUB cover loaded — tap Save Cover to apply.';
+        } else {
+          el.coverStatusMsg.textContent = 'No embedded cover image found inside this EPUB.';
+        }
+      });
       el.inputCoverFile.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
@@ -3542,6 +3705,7 @@ ${spineItems.join('\n')}
         const book = State.books.find((b) => b.id === State.coverEditingBookId);
         if (!book) return;
         book.cover = normalizeCover(State.coverDraft);
+        book.coverAutoChecked = true;
         await Storage.saveBook(book);
         closeCoverModal();
         renderLibraryView();
@@ -3677,6 +3841,25 @@ ${spineItems.join('\n')}
       /* =====================================================================
          9. BOOTSTRAP
          ===================================================================== */
+      async function backfillEpubCovers() {
+        let changed = false;
+        for (const b of State.books) {
+          if (b.format === 'epub' && b.rawEpubBuffer && !b.coverAutoChecked && normalizeCover(b.cover).type === 'none') {
+            const extracted = await extractCoverFromEpubBuffer(b.rawEpubBuffer);
+            b.coverAutoChecked = true;
+            if (extracted) {
+              b.cover = extracted;
+              changed = true;
+            }
+            await Storage.saveBook(b);
+          }
+        }
+        if (changed) {
+          if (State.activeView === 'library') renderLibraryView();
+          else if (State.activeView === 'detail') renderDetailView();
+        }
+      }
+
       async function boot() {
         applyTypographyPrefs();
         await Storage.init();
@@ -3691,6 +3874,8 @@ ${spineItems.join('\n')}
         State.activeBook = preferred;
         renderActiveBook(false);
         setView('library');
+        // Automatically pull covers for already-imported EPUBs that haven't been checked yet
+        backfillEpubCovers();
       }
 
       boot();
