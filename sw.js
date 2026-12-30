@@ -1,30 +1,24 @@
-const CACHE_NAME = 'nreader-shell-v9';
+const CACHE_NAME = 'nreader-shell-v10';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon-180.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
-];
-const CDN_ASSETS = [
-  'https://cdn.tailwindcss.com/3.4.17',
-  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+  './icons/icon-512.png',
+  './vendor/tailwind.css',
+  './vendor/jszip.min.js',
+  './vendor/nunito.css',
+  './vendor/nunito-400.woff2',
+  './vendor/nunito-600.woff2',
+  './vendor/nunito-700.woff2'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(APP_SHELL);
-      // Cache CDN assets best-effort so install still succeeds if offline
-      await Promise.allSettled(
-        CDN_ASSETS.map((url) =>
-          fetch(url)
-            .then((res) => (res.ok || res.type === 'opaque' ? cache.put(url, res) : null))
-            .catch(() => null)
-        )
-      );
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -59,16 +53,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app assets and known CDN scripts/fonts
+  // Cache-first for local app assets (100% offline-capable)
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
-        if (res.ok && (url.origin === self.location.origin ||
-            url.hostname === 'cdn.tailwindcss.com' ||
-            url.hostname === 'cdnjs.cloudflare.com' ||
-            url.hostname === 'fonts.googleapis.com' ||
-            url.hostname === 'fonts.gstatic.com')) {
+        if (res.ok && url.origin === self.location.origin) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
