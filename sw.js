@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nreader-shell-v2';
+const CACHE_NAME = 'nreader-shell-v3';
 const APP_SHELL = [
   './',
   './index.html',
