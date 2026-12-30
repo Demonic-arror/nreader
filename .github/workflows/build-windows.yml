@@ -1,0 +1,108 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Prepare offline web bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path www | Out-Null
+          Copy-Item index.html, manifest.json, sw.js -Destination www/
+          Copy-Item icons, vendor -Destination www/ -Recurse
+
+      - name: Initialize Tauri v2 desktop wrapper
+        shell: pwsh
+        run: |
+          npm install --no-save @tauri-apps/cli@2
+          New-Item -ItemType Directory -Force -Path src-tauri/src | Out-Null
+          $cargoToml = @(
+            '[package]',
+            'name = "nreader"',
+            'version = "1.0.0"',
+            'edition = "2021"',
+            '',
+            '[build-dependencies]',
+            'tauri-build = { version = "2", features = [] }',
+            '',
+            '[dependencies]',
+            'tauri = { version = "2", features = [] }'
+          ) -join "`n"
+          Set-Content -Path src-tauri/Cargo.toml -Value $cargoToml -Encoding UTF8
+          Set-Content -Path src-tauri/build.rs -Value "fn main() { tauri_build::build() }" -Encoding UTF8
+          $mainRs = @(
+            '#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]',
+            'fn main() {',
+            '    tauri::Builder::default()',
+            '        .run(tauri::generate_context!())',
+            '        .expect("error while running NReader");',
+            '}'
+          ) -join "`n"
+          Set-Content -Path src-tauri/src/main.rs -Value $mainRs -Encoding UTF8
+          $tauriConf = @{
+            '$schema'   = 'https://schema.tauri.app/config/2'
+            productName = 'NReader'
+            version     = '1.0.0'
+            identifier  = 'com.demonicarror.nreader'
+            build       = @{ frontendDist = '../www' }
+            app         = @{
+              windows  = @(@{
+                title     = 'NReader'
+                width     = 1120
+                height    = 760
+                minWidth  = 360
+                minHeight = 540
+                resizable = $true
+              })
+              security = @{ csp = $null }
+            }
+            bundle      = @{
+              active  = $true
+              targets = @('nsis')
+              icon    = @('icons/32x32.png', 'icons/128x128.png', 'icons/128x128@2x.png', 'icons/icon.ico')
+            }
+          } | ConvertTo-Json -Depth 6
+          Set-Content -Path src-tauri/tauri.conf.json -Value $tauriConf -Encoding UTF8
+          npx tauri icon icons/icon-512.png
+
+      - name: Build Windows installer (.exe)
+        shell: pwsh
+        run: |
+          npx tauri build --bundles nsis
+          $installer = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "NSIS installer not found!" }
+          Copy-Item $installer.FullName -Destination "NReader-windows-setup.exe"
+          Write-Host "Built: NReader-windows-setup.exe ($((Get-Item 'NReader-windows-setup.exe').Length) bytes)"
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NReader-windows-exe
+          path: NReader-windows-setup.exe
+
+      - name: Attach EXE to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: NReader-windows-setup.exe
+          generate_release_notes: true
