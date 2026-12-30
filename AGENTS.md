@@ -5,7 +5,7 @@ Created by **Demonic-arror** · MIT License (`LICENSE`).
 This project is a lightweight, universal, zero-backend, local-first `.epub` and `.txt` novel reader and live editor built to run smoothly across Windows PC, Mac, Android, and iPhone with minimal RAM usage.
 
 ## Core Architecture (Single-File App: `index.html`)
-- **Zero-backend, local-first:** Uses `JSZip` (CDN) for `.epub` parsing/repacking, `IndexedDB` (`NovelLiveDB_v1`, legacy DB name kept for backward compatibility) with an in-memory fallback for imported novels, `localStorage` (`novellive_prefs_v1`) for display preferences, and `localStorage` (`nreader_global_rules_v1`) for library-wide **`All Novels`** word rules.
+- **Zero-backend, local-first, 100% offline:** Uses locally bundled `vendor/jszip.min.js` (`v3.10.1`), compiled `vendor/tailwind.css` (`v3.4.17`), and `vendor/nunito.css` + `.woff2` (zero external CDN calls!). Stores imported novels in `IndexedDB` (`NovelLiveDB_v1`, legacy DB name kept for backward compatibility) with an in-memory fallback, display preferences in `localStorage` (`novellive_prefs_v1`), and library-wide **`All Novels`** word rules in `localStorage` (`nreader_global_rules_v1`).
 - **Library Homepage (default on launch, `#library-view`):**
   - Clean responsive poster-cover grid (3 columns mobile, up to 6 desktop), search by title/author/genre, sort (`recent`, `title`, `progress`, `chapters`), unread/remaining badges, `FULL`/`DONE` tags, quick `⋮` menu, resume pill, and drag-and-drop multi-file import.
 - **Novel Detail Page (`#detail-view`):**
