@@ -2,7 +2,7 @@
 
 **A lightweight, zero-backend, local-first `.epub` and `.txt` novel reader and live editor for PC, Mac, Android, and iPhone.**
 
-Created by **Demonic-arror** · Licensed under the [MIT License](LICENSE)
+**[Open Live App (Free PWA)](https://demonic-arror.github.io/nreader/)** · Created by **Demonic-arror** · Licensed under the [MIT License](LICENSE)
 
 ---
 
