@@ -1514,7 +1514,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.3.2';
+      const APP_VERSION = '1.3.3';
       // Keep legacy storage keys so existing IndexedDB libraries and preferences stay intact
       const DB_NAME = 'NovelLiveDB_v1';
       const STORE_BOOKS = 'books';
@@ -1835,9 +1835,39 @@
         return Array.from(new Set(clean)).sort((a, b) => b.length - a.length);
       }
 
-      function applyRulesToString(text, rules, collectSegments) {
-        const activeRules = (rules || []).filter((r) => r.enabled && getRuleFinds(r).length > 0);
-        if (!activeRules.length || !text) {
+      function compileRules(rules) {
+        const compiled = [];
+        const src = Array.isArray(rules) ? rules : [];
+        for (const rule of src) {
+          if (!rule || !rule.enabled) continue;
+          const finds = getRuleFinds(rule);
+          if (!finds.length) continue;
+          const replace = rule.replace ?? '';
+          const replaceLower = replace.toLowerCase();
+          const flags = rule.matchCase ? 'g' : 'gi';
+          const wholeWord = Boolean(rule.wholeWord);
+          const ruleId = rule.id;
+          for (const find of finds) {
+            if (!find) continue;
+            const findLower = find.toLowerCase();
+            const needsGuard = replace.length > find.length && replaceLower.includes(findLower);
+            compiled.push({
+              ruleId,
+              find,
+              replace,
+              wholeWord,
+              needsGuard,
+              findRe: new RegExp(escapeRegExp(find), flags),
+              guardRe: needsGuard ? new RegExp(escapeRegExp(replace), flags) : null
+            });
+          }
+        }
+        return compiled;
+      }
+
+      function applyRulesToString(text, rules, collectSegments, compiledOpt) {
+        const compiled = Array.isArray(compiledOpt) ? compiledOpt : compileRules(rules);
+        if (!compiled.length || !text) {
           return { text, hits: 0, html: collectSegments ? escapeHtml(text) : '' };
         }
 
@@ -1846,66 +1876,59 @@
         // Store replaced spans by token so nested/later rules don't corrupt ruleId markers
         const hitTokens = [];
 
-        for (const rule of activeRules) {
-          const finds = getRuleFinds(rule);
-          const replace = rule.replace ?? '';
-          const flags = rule.matchCase ? 'g' : 'gi';
+        for (let i = 0; i < compiled.length; i++) {
+          const item = compiled[i];
+          const replace = item.replace;
+          const protectedSpans = [];
 
-          for (const find of finds) {
-            // Guard against double-replacing (e.g. "Raju" -> "Raju Patel" when "Raju Patel" already exists)
-            const protectedSpans = [];
-            const findLower = find.toLowerCase();
-            const replaceLower = replace.toLowerCase();
-            const needsGuard = replace.length > find.length && replaceLower.includes(findLower);
+          if (item.needsGuard && item.guardRe) {
+            item.guardRe.lastIndex = 0;
+            working = working.replace(item.guardRe, (m) => {
+              const token = `\uE200${protectedSpans.length}\uE201`;
+              protectedSpans.push(m);
+              return token;
+            });
+          }
 
-            if (needsGuard) {
-              const guardRe = new RegExp(escapeRegExp(replace), flags);
-              working = working.replace(guardRe, (m) => {
-                const token = `\uE200${protectedSpans.length}\uE201`;
-                protectedSpans.push(m);
-                return token;
-              });
-            }
+          const findRe = item.findRe;
+          findRe.lastIndex = 0;
+          let out = '';
+          let lastIdx = 0;
+          let match;
 
-            const findRe = new RegExp(escapeRegExp(find), flags);
-            let out = '';
-            let lastIdx = 0;
-            let match;
+          while ((match = findRe.exec(working)) !== null) {
+            const start = match.index;
+            const end = start + match[0].length;
 
-            while ((match = findRe.exec(working)) !== null) {
-              const start = match.index;
-              const end = start + match[0].length;
-
-              let ok = true;
-              if (rule.wholeWord) {
-                const prevChar = start > 0 ? working[start - 1] : '';
-                const nextChar = end < working.length ? working[end] : '';
-                const prevEffective = (prevChar === '\uE101' || prevChar === '\uE201') ? '' : prevChar;
-                const nextEffective = (nextChar === '\uE100' || nextChar === '\uE200') ? '' : nextChar;
-                if (isWordChar(prevEffective) || isWordChar(nextEffective)) {
-                  ok = false;
-                }
-              }
-
-              if (ok) {
-                out += working.slice(lastIdx, start);
-                if (collectSegments) {
-                  const tokIdx = hitTokens.length;
-                  hitTokens.push({ ruleId: rule.id, text: replace });
-                  out += `\uE100${tokIdx}\uE101`;
-                } else {
-                  out += replace;
-                }
-                lastIdx = end;
-                totalHits += 1;
+            let ok = true;
+            if (item.wholeWord) {
+              const prevChar = start > 0 ? working[start - 1] : '';
+              const nextChar = end < working.length ? working[end] : '';
+              const prevEffective = (prevChar === '\uE101' || prevChar === '\uE201') ? '' : prevChar;
+              const nextEffective = (nextChar === '\uE100' || nextChar === '\uE200') ? '' : nextChar;
+              if (isWordChar(prevEffective) || isWordChar(nextEffective)) {
+                ok = false;
               }
             }
-            out += working.slice(lastIdx);
-            working = out;
 
-            if (protectedSpans.length) {
-              working = working.replace(/\uE200(\d+)\uE201/g, (_, idx) => protectedSpans[Number(idx)]);
+            if (ok) {
+              out += working.slice(lastIdx, start);
+              if (collectSegments) {
+                const tokIdx = hitTokens.length;
+                hitTokens.push({ ruleId: item.ruleId, text: replace });
+                out += `\uE100${tokIdx}\uE101`;
+              } else {
+                out += replace;
+              }
+              lastIdx = end;
+              totalHits += 1;
             }
+          }
+          out += working.slice(lastIdx);
+          working = out;
+
+          if (protectedSpans.length) {
+            working = working.replace(/\uE200(\d+)\uE201/g, (_, idx) => protectedSpans[Number(idx)]);
           }
         }
 
@@ -1946,7 +1969,9 @@
          4. SLIDING-WINDOW ENGINE (Processes N immediately, pre-caches N+1, N+2)
          ===================================================================== */
       const SlidingEngine = {
-        cache: new Map(), // key: `${bookId}:${chapterIndex}` -> { version, editSig, items, totalHits }
+        cache: new Map(), // LRU Map: `${bookId}:${chapterIndex}` -> { version, editSig, items, totalHits }
+        MAX_CACHE_ENTRIES: 20,
+        protectedKeys: new Set(),
         bgTimer: null,
         windowStatus: { current: 0, precached: [] },
 
@@ -1956,14 +1981,25 @@
           }
         },
 
-        getChapterEditSignature(book, chIdx) {
-          const prefix = `${chIdx}:`;
-          const keys = Object.keys(book.paragraphEdits || {}).filter((k) => k.startsWith(prefix)).sort();
-          if (!keys.length) return '';
-          return keys.map((k) => `${k}=${book.paragraphEdits[k].updatedAt}`).join('|');
+        enforceLruLimit() {
+          if (this.cache.size <= this.MAX_CACHE_ENTRIES) return;
+          for (const oldestKey of this.cache.keys()) {
+            if (this.cache.size <= this.MAX_CACHE_ENTRIES) break;
+            if (this.protectedKeys.has(oldestKey)) continue;
+            this.cache.delete(oldestKey);
+          }
         },
 
-        processChapter(book, chIdx) {
+        getChapterEditSignature(book, chIdx) {
+          const prefix = `${chIdx}:`;
+          const edits = book.paragraphEdits;
+          if (!edits) return '';
+          const keys = Object.keys(edits).filter((k) => k.startsWith(prefix)).sort();
+          if (!keys.length) return '';
+          return keys.map((k) => `${k}=${edits[k].updatedAt}`).join('|');
+        },
+
+        processChapter(book, chIdx, compiledRulesOpt) {
           const ch = book.chapters[chIdx];
           if (!ch) return null;
           const key = `${book.id}:${chIdx}`;
@@ -1971,14 +2007,19 @@
           const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
           const cached = this.cache.get(key);
           if (cached && cached.version === versionKey && cached.editSig === editSig) {
+            // Touch LRU order
+            this.cache.delete(key);
+            this.cache.set(key, cached);
             return cached;
           }
 
-          const effectiveRules = getEffectiveRules(book);
+          const compiledRules = Array.isArray(compiledRulesOpt)
+            ? compiledRulesOpt
+            : compileRules(getEffectiveRules(book));
+          const edits = book.paragraphEdits;
           let totalHits = 0;
           const items = ch.paragraphs.map((rawPara, pIdx) => {
-            const editKey = `${chIdx}:${pIdx}`;
-            const editObj = book.paragraphEdits && book.paragraphEdits[editKey];
+            const editObj = edits && edits[`${chIdx}:${pIdx}`];
             const isDeleted = Boolean(editObj && editObj.deleted);
             if (isDeleted) {
               return {
@@ -1993,7 +2034,7 @@
               };
             }
             const baseText = editObj ? editObj.text : rawPara;
-            const res = applyRulesToString(baseText, effectiveRules, true);
+            const res = applyRulesToString(baseText, null, true, compiledRules);
             totalHits += res.hits;
             return {
               pIdx,
@@ -2013,27 +2054,34 @@
             items,
             totalHits
           };
+          if (this.cache.has(key)) this.cache.delete(key);
           this.cache.set(key, entry);
+          this.enforceLruLimit();
           return entry;
         },
 
-        activateWindow(book, chIdx, onPrecacheDone) {
+        activateWindow(book, chIdx, onPrecacheDone, compiledRulesOpt) {
           if (this.bgTimer) {
             clearTimeout(this.bgTimer);
             this.bgTimer = null;
           }
 
+          const compiledRules = Array.isArray(compiledRulesOpt)
+            ? compiledRulesOpt
+            : compileRules(getEffectiveRules(book));
+          const targets = [chIdx + 1, chIdx + 2].filter((idx) => idx >= 0 && idx < book.chapters.length);
+          this.protectedKeys = new Set([`${book.id}:${chIdx}`, ...targets.map((t) => `${book.id}:${t}`)]);
+
           // 1. Immediately process current chapter N
-          const currentEntry = this.processChapter(book, chIdx);
+          const currentEntry = this.processChapter(book, chIdx, compiledRules);
           this.windowStatus = { current: chIdx, precached: [] };
 
           // 2. Schedule background pre-processing for N+1 and N+2
-          const targets = [chIdx + 1, chIdx + 2].filter((idx) => idx >= 0 && idx < book.chapters.length);
           if (targets.length) {
             this.bgTimer = setTimeout(() => {
               const done = [];
               for (const t of targets) {
-                this.processChapter(book, t);
+                this.processChapter(book, t, compiledRules);
                 done.push(t);
               }
               this.windowStatus = { current: chIdx, precached: done };
@@ -2633,6 +2681,14 @@ ${spineItems.join('\n')}
         editingSectionId: null,
         moveSectionBookId: null,
         lastSectionSwipeAt: 0,
+        paraBlocks: [],
+        currentChapterEntry: null,
+        readerRenderDirty: false,
+        chaptersDrawerDirty: true,
+        rulesDrawerDirty: true,
+        libraryListDirty: true,
+        librarySearchTimer: null,
+        scrollRafId: null,
         editingParagraphIdx: null,
         selectedWord: '',
         confirmCallback: null,
@@ -3048,6 +3104,7 @@ ${spineItems.join('\n')}
       function renderActiveBook(scrollToTop = false) {
         const book = State.activeBook;
         if (!book) return;
+        State.readerRenderDirty = false;
 
         const chIdx = Math.max(0, Math.min(book.progress.chapterIndex || 0, book.chapters.length - 1));
         book.progress.chapterIndex = chIdx;
@@ -3056,6 +3113,7 @@ ${spineItems.join('\n')}
 
         // Header metadata
         const effectiveRules = getEffectiveRules(book);
+        const compiledRules = compileRules(effectiveRules);
         el.headerBookTitle.textContent = book.title;
         el.headerFormatBadge.textContent = book.format === 'demo' ? 'DEMO' : book.format.toUpperCase();
         const activeRulesCount = effectiveRules.filter((r) => r.enabled).length;
@@ -3064,8 +3122,14 @@ ${spineItems.join('\n')}
         // Run sliding-window engine: N immediately, N+1 & N+2 in background
         const entry = SlidingEngine.activateWindow(book, chIdx, (st) => {
           updateWindowStatusUI(st);
-          renderChaptersList();
-        });
+          if (!el.drawerChaptersWrap.classList.contains('hidden') && !el.panelChapters.classList.contains('hidden')) {
+            if (State.chaptersDrawerDirty) {
+              renderChaptersList();
+            } else {
+              updateChapterReadyBadges(book, st);
+            }
+          }
+        }, compiledRules);
         updateWindowStatusUI({ current: chIdx, precached: [] });
 
         // Chapter header & stats (uses smart chapter numbering that skips front matter & volume pages)
@@ -3081,7 +3145,7 @@ ${spineItems.join('\n')}
         } else {
           el.chapterCounterPill.textContent = `Chapter ${chIdx + 1} of ${book.chapters.length}`;
         }
-        const chTitleProcessed = applyRulesToString(ch.title, effectiveRules, false).text;
+        const chTitleProcessed = applyRulesToString(ch.title, null, false, compiledRules).text;
         el.chapterTitle.textContent = chTitleProcessed;
 
         if (entry.totalHits > 0) {
@@ -3104,10 +3168,26 @@ ${spineItems.join('\n')}
         el.btnNextChapter.disabled = !canNext;
         el.btnQnavPrev.disabled = !canPrev;
         el.btnQnavNext.disabled = !canNext;
-        renderQuickJump(book, chIdx);
-        renderChaptersList();
-        renderRulesList();
-        renderLibraryList();
+        renderQuickJump(book, chIdx, compiledRules);
+
+        // Lazily rebuild closed drawers on open
+        const chaptersOpen = !el.drawerChaptersWrap.classList.contains('hidden');
+        if (chaptersOpen && !el.panelChapters.classList.contains('hidden')) {
+          renderChaptersList(compiledRules);
+        } else {
+          State.chaptersDrawerDirty = true;
+        }
+        if (!el.drawerRulesWrap.classList.contains('hidden')) {
+          renderRulesList();
+        } else {
+          State.rulesDrawerDirty = true;
+        }
+        if (chaptersOpen && !el.panelLibrary.classList.contains('hidden')) {
+          renderLibraryList();
+        } else {
+          el.libraryCountBadge.textContent = String(State.books.length);
+          State.libraryListDirty = true;
+        }
 
         if (scrollToTop) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3142,7 +3222,10 @@ ${spineItems.join('\n')}
       function renderParagraphs(entry) {
         const highlight = State.prefs.highlightHits;
         const editOn = Boolean(State.prefs.paragraphEditMode);
-        el.chapterContent.innerHTML = '';
+        const hitClass = highlight ? 'rule-hit' : 'rule-hit-plain';
+        State.currentChapterEntry = entry;
+        const frag = document.createDocumentFragment();
+        const blocks = [];
 
         for (const item of entry.items) {
           // Hide deleted paragraphs completely while reading cleanly
@@ -3161,16 +3244,14 @@ ${spineItems.join('\n')}
             lbl.textContent = `Paragraph ${item.pIdx + 1} deleted`;
             const restoreBtn = document.createElement('button');
             restoreBtn.type = 'button';
+            restoreBtn.dataset.paraRestore = String(item.pIdx);
             restoreBtn.className = 'px-2.5 py-1 rounded-lg border bdr surface text-xs font-semibold hover:opacity-90 shrink-0';
             restoreBtn.style.color = 'var(--accent)';
             restoreBtn.textContent = 'Restore';
-            restoreBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              resetParagraphEdit(item.pIdx);
-            });
             delBar.append(lbl, restoreBtn);
             wrap.appendChild(delBar);
-            el.chapterContent.appendChild(wrap);
+            blocks.push(wrap);
+            frag.appendChild(wrap);
             continue;
           }
 
@@ -3185,7 +3266,7 @@ ${spineItems.join('\n')}
               <span class="text-[11px] font-normal muted">Word rules apply on top automatically</span>`;
 
             const textarea = document.createElement('textarea');
-            textarea.className = 'w-full p-2.5 rounded-lg border bdr surface text-sm sm:text-base leading-relaxed outline-none focus:ring-2 focus:ring-amber-500';
+            textarea.className = 'para-editor-textarea w-full p-2.5 rounded-lg border bdr surface text-sm sm:text-base leading-relaxed outline-none focus:ring-2 focus:ring-amber-500';
             textarea.rows = Math.max(4, Math.min(12, Math.ceil(item.baseText.length / 65)));
             textarea.value = item.baseText;
 
@@ -3198,18 +3279,18 @@ ${spineItems.join('\n')}
             if (!item.isDeleted) {
               const btnDelete = document.createElement('button');
               btnDelete.type = 'button';
+              btnDelete.dataset.paraDelete = String(item.pIdx);
               btnDelete.className = 'px-2.5 py-1.5 rounded-lg border border-red-500/40 text-xs font-semibold text-red-500 hover:bg-red-500/10';
               btnDelete.textContent = 'Delete';
-              btnDelete.addEventListener('click', () => deleteParagraph(item.pIdx));
               leftBtns.appendChild(btnDelete);
             }
 
             if (item.isEdited || item.isDeleted) {
               const btnReset = document.createElement('button');
               btnReset.type = 'button';
+              btnReset.dataset.paraReset = String(item.pIdx);
               btnReset.className = 'px-2 py-1.5 rounded-lg text-xs font-medium muted hover:underline';
               btnReset.textContent = item.isDeleted ? 'Restore Original' : 'Reset';
-              btnReset.addEventListener('click', () => resetParagraphEdit(item.pIdx));
               leftBtns.appendChild(btnReset);
             }
 
@@ -3218,19 +3299,16 @@ ${spineItems.join('\n')}
 
             const btnCancel = document.createElement('button');
             btnCancel.type = 'button';
+            btnCancel.dataset.paraCancel = '1';
             btnCancel.className = 'px-3 py-1.5 rounded-lg border bdr surface text-xs font-medium';
             btnCancel.textContent = 'Cancel';
-            btnCancel.addEventListener('click', () => {
-              State.editingParagraphIdx = null;
-              renderParagraphs(entry);
-            });
 
             const btnSave = document.createElement('button');
             btnSave.type = 'button';
+            btnSave.dataset.paraSave = String(item.pIdx);
             btnSave.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white';
             btnSave.style.backgroundColor = 'var(--accent)';
             btnSave.textContent = 'Save';
-            btnSave.addEventListener('click', () => saveParagraphEdit(item.pIdx, textarea.value));
 
             rightBtns.append(btnCancel, btnSave);
             actions.append(leftBtns, rightBtns);
@@ -3241,51 +3319,28 @@ ${spineItems.join('\n')}
             const p = document.createElement('p');
             p.className = editOn ? 'm-0 pr-8 select-text' : 'm-0 select-text';
             // Always render clickable rule tokens; apply highlight style only when highlight is ON
-            const hitClass = highlight ? 'rule-hit' : 'rule-hit-plain';
             p.innerHTML = item.renderedHtml.replace(/class="rule-hit-token"/g, `class="${hitClass}"`);
-
-            // Touching a changed word opens that exact rule for editing; touching an edited paragraph opens its inline editor
-            p.addEventListener('click', (ev) => {
-              const sel = window.getSelection();
-              if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
-
-              const hitEl = ev.target && ev.target.closest ? ev.target.closest('[data-rule-id]') : null;
-              if (hitEl && !State.prefs.paragraphEditMode) {
-                const ruleId = hitEl.getAttribute('data-rule-id');
-                if (ruleId) {
-                  ev.stopPropagation();
-                  openRuleForEditing(ruleId);
-                  return;
-                }
-              }
-
-              if (State.prefs.paragraphEditMode || item.isEdited) {
-                State.editingParagraphIdx = item.pIdx;
-                hideSelectionPill();
-                renderParagraphs(entry);
-              }
-            });
 
             const editBtn = document.createElement('button');
             editBtn.type = 'button';
             editBtn.title = 'Edit or delete paragraph';
             editBtn.setAttribute('aria-label', `Edit paragraph ${item.pIdx + 1}`);
+            editBtn.dataset.paraEdit = String(item.pIdx);
             editBtn.className = 'para-edit-btn p-1.5 rounded-lg surface border bdr shadow-sm hover:opacity-100';
             editBtn.innerHTML = `<svg class="w-3.5 h-3.5 muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H7v-3.414a2 2 0 01.586-1.414z" />
             </svg>`;
-            editBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              State.editingParagraphIdx = item.pIdx;
-              hideSelectionPill();
-              renderParagraphs(entry);
-            });
 
             wrap.append(p, editBtn);
           }
 
-          el.chapterContent.appendChild(wrap);
+          blocks.push(wrap);
+          frag.appendChild(wrap);
         }
+
+        el.chapterContent.innerHTML = '';
+        el.chapterContent.appendChild(frag);
+        State.paraBlocks = blocks;
       }
 
       async function saveParagraphEdit(pIdx, newText) {
@@ -3529,46 +3584,82 @@ ${spineItems.join('\n')}
         return label;
       }
 
-      function renderQuickJump(book, chIdx) {
-        const effectiveRules = getEffectiveRules(book);
+      const ChapterLabelsCache = new WeakMap();
+
+      function getProcessedChapterLabels(book, compiledRulesOpt) {
+        if (!book || !Array.isArray(book.chapters)) return { quick: [], list: [] };
+        const sig = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}:${book.chapters.length}:${(book.chapters[0] && book.chapters[0].title) || ''}:${(book.chapters[book.chapters.length - 1] && book.chapters[book.chapters.length - 1].title) || ''}`;
+        const hit = ChapterLabelsCache.get(book);
+        if (hit && hit.sig === sig) return hit.data;
+
+        const compiledRules = Array.isArray(compiledRulesOpt)
+          ? compiledRulesOpt
+          : compileRules(getEffectiveRules(book));
         const meta = getBookChapterMeta(book).items;
+        const quick = new Array(book.chapters.length);
+        const list = new Array(book.chapters.length);
+        for (let idx = 0; idx < book.chapters.length; idx++) {
+          const item = meta[idx];
+          if (item && item.kind === 'volume') {
+            quick[idx] = item.displayLabel;
+            list[idx] = item.displayLabel;
+            continue;
+          }
+          const c = book.chapters[idx];
+          const processed = applyRulesToString(c.title || '', null, false, compiledRules).text;
+          quick[idx] = formatChapterLabel(c, idx, processed, 72, book);
+          list[idx] = formatChapterLabel(c, idx, processed, 0, book);
+        }
+        const data = { quick, list };
+        ChapterLabelsCache.set(book, { sig, data });
+        return data;
+      }
+
+      function renderQuickJump(book, chIdx, compiledRulesOpt) {
+        const meta = getBookChapterMeta(book).items;
+        const labels = getProcessedChapterLabels(book, compiledRulesOpt).quick;
         const selects = [el.chapterQuickJump, el.qnavChapterSelect].filter(Boolean);
-        for (const sel of selects) sel.innerHTML = '';
+        if (!selects.length) return;
 
-        const currentGroupBySel = new Map();
+        const frags = selects.map(() => document.createDocumentFragment());
+        const currentGroups = selects.map(() => null);
 
-        book.chapters.forEach((c, idx) => {
+        for (let idx = 0; idx < book.chapters.length; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume') {
             // Bare volume divider pages become clean <optgroup> section headers instead of fake chapters!
-            for (const sel of selects) {
+            for (let s = 0; s < selects.length; s++) {
               const og = document.createElement('optgroup');
               og.label = item.displayLabel;
-              sel.appendChild(og);
-              currentGroupBySel.set(sel, og);
+              frags[s].appendChild(og);
+              currentGroups[s] = og;
             }
             if (!item.skipOnNav || idx === chIdx) {
-              for (const sel of selects) {
+              for (let s = 0; s < selects.length; s++) {
                 const opt = document.createElement('option');
                 opt.value = String(idx);
                 opt.textContent = item.displayLabel;
                 if (idx === chIdx) opt.selected = true;
-                (currentGroupBySel.get(sel) || sel).appendChild(opt);
+                (currentGroups[s] || frags[s]).appendChild(opt);
               }
             }
-            return;
+            continue;
           }
 
-          const processed = applyRulesToString(c.title || '', effectiveRules, false).text;
-          const label = formatChapterLabel(c, idx, processed, 72, book);
-          for (const sel of selects) {
+          const label = labels[idx];
+          for (let s = 0; s < selects.length; s++) {
             const opt = document.createElement('option');
             opt.value = String(idx);
             opt.textContent = label;
             if (idx === chIdx) opt.selected = true;
-            (currentGroupBySel.get(sel) || sel).appendChild(opt);
+            (currentGroups[s] || frags[s]).appendChild(opt);
           }
-        });
+        }
+
+        for (let s = 0; s < selects.length; s++) {
+          selects[s].innerHTML = '';
+          selects[s].appendChild(frags[s]);
+        }
       }
 
       /* =====================================================================
@@ -3936,29 +4027,48 @@ ${spineItems.join('\n')}
         closeCopyRulesModal();
       }
 
-      function renderChaptersList() {
+      function updateChapterReadyBadges(book, status) {
+        if (!book || !status || !Array.isArray(status.precached)) return;
+        const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
+        for (const idx of status.precached) {
+          if (idx === book.progress.chapterIndex) continue;
+          const row = el.chaptersList.querySelector(`[data-ch-idx="${idx}"]`);
+          if (!row) continue;
+          const badge = row.querySelector('[data-ch-badge]');
+          if (!badge || badge.textContent) continue;
+          const cacheEntry = SlidingEngine.cache.get(`${book.id}:${idx}`);
+          if (cacheEntry && cacheEntry.version === versionKey) {
+            badge.textContent = 'READY';
+            badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full shrink-0 subtle muted';
+          }
+        }
+      }
+
+      function renderChaptersList(compiledRulesOpt) {
         const book = State.activeBook;
         if (!book) return;
+        State.chaptersDrawerDirty = false;
         const currentIdx = book.progress.chapterIndex;
         const meta = getBookChapterMeta(book).items;
-        const effectiveRules = getEffectiveRules(book);
-        el.chaptersList.innerHTML = '';
+        const labels = getProcessedChapterLabels(book, compiledRulesOpt).list;
+        const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
+        const frag = document.createDocumentFragment();
 
-        book.chapters.forEach((c, idx) => {
+        for (let idx = 0; idx < book.chapters.length; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume' && item.skipOnNav && idx !== currentIdx) {
             const divider = document.createElement('div');
             divider.className = 'px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider muted border-b bdr';
             divider.textContent = item.displayLabel;
-            el.chaptersList.appendChild(divider);
-            return;
+            frag.appendChild(divider);
+            continue;
           }
 
           const btn = document.createElement('button');
           btn.type = 'button';
+          btn.dataset.chIdx = String(idx);
           const isCurrent = idx === currentIdx;
           const cacheEntry = SlidingEngine.cache.get(`${book.id}:${idx}`);
-          const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
           const isCachedFresh = cacheEntry && cacheEntry.version === versionKey;
 
           btn.className = 'w-full text-left px-3 py-2.5 rounded-xl text-sm flex items-center justify-between gap-2 transition';
@@ -3968,10 +4078,10 @@ ${spineItems.join('\n')}
 
           const titleSpan = document.createElement('span');
           titleSpan.className = 'truncate';
-          const processed = applyRulesToString(c.title || '', effectiveRules, false).text;
-          titleSpan.textContent = formatChapterLabel(c, idx, processed, 0, book);
+          titleSpan.textContent = labels[idx];
 
           const badge = document.createElement('span');
+          badge.dataset.chBadge = '1';
           badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full shrink-0';
           if (isCurrent) {
             badge.textContent = 'LIVE';
@@ -3986,12 +4096,11 @@ ${spineItems.join('\n')}
           }
 
           btn.append(titleSpan, badge);
-          btn.addEventListener('click', () => {
-            jumpToChapter(idx);
-            closeChaptersDrawer();
-          });
-          el.chaptersList.appendChild(btn);
-        });
+          frag.appendChild(btn);
+        }
+
+        el.chaptersList.innerHTML = '';
+        el.chaptersList.appendChild(frag);
       }
 
       const COVER_COLOR_PRESETS = ['#9a3412', '#1e3a5f', '#2f5233', '#5c4033', '#5b3a66', '#27272a'];
@@ -4027,6 +4136,7 @@ ${spineItems.join('\n')}
           img.src = cover.value;
           img.alt = title ? `${title} cover` : 'Novel cover';
           img.loading = 'lazy';
+          img.decoding = 'async';
           img.draggable = false;
           img.className = 'w-full h-full object-cover block';
           container.appendChild(img);
@@ -4127,7 +4237,7 @@ ${spineItems.join('\n')}
         return { totalCh, chIdx, curCh, scrollRatio, paraIdx, fraction, pct, hasStarted };
       }
 
-      function captureReadingProgress(saveNow = false) {
+      function runCaptureReadingProgress(saveNow = false) {
         if (State.activeView !== 'reader' || State.isRestoringScroll) return;
         const book = State.activeBook;
         if (!book || !book.chapters || !book.chapters.length) return;
@@ -4137,7 +4247,9 @@ ${spineItems.join('\n')}
 
         let paragraphIndex = 0;
         if (window.scrollY > 40) {
-          const blocks = el.chapterContent.querySelectorAll('.para-block');
+          const blocks = (State.paraBlocks && State.paraBlocks.length)
+            ? State.paraBlocks
+            : el.chapterContent.querySelectorAll('.para-block');
           for (let i = 0; i < blocks.length; i++) {
             const rect = blocks[i].getBoundingClientRect();
             if (rect.bottom > 68) {
@@ -4168,6 +4280,22 @@ ${spineItems.join('\n')}
             Storage.saveBook(book);
           }
         }, 300);
+      }
+
+      function captureReadingProgress(saveNow = false) {
+        if (saveNow) {
+          if (State.scrollRafId !== null) {
+            cancelAnimationFrame(State.scrollRafId);
+            State.scrollRafId = null;
+          }
+          runCaptureReadingProgress(true);
+          return;
+        }
+        if (State.scrollRafId !== null) return;
+        State.scrollRafId = requestAnimationFrame(() => {
+          State.scrollRafId = null;
+          runCaptureReadingProgress(false);
+        });
       }
 
       function restoreReadingProgress(book) {
@@ -4560,6 +4688,9 @@ ${spineItems.join('\n')}
           renderDetailView();
           window.scrollTo({ top: 0, behavior: 'auto' });
         } else {
+          if (State.readerRenderDirty && State.activeBook) {
+            renderActiveBook(false);
+          }
           applyTypographyPrefs();
           if (State.activeBook) restoreReadingProgress(State.activeBook);
         }
@@ -4655,10 +4786,10 @@ ${spineItems.join('\n')}
         el.sectionsStatusMsg.classList.remove('hidden');
       }
 
-      function renderSectionTabs() {
+      function renderSectionTabs(tabsOpt) {
         if (!el.librarySectionTabs) return;
-        const tabs = ensureValidActiveSection(false);
-        el.librarySectionTabs.innerHTML = '';
+        const tabs = Array.isArray(tabsOpt) ? tabsOpt : ensureValidActiveSection(false);
+        const frag = document.createDocumentFragment();
 
         for (const t of tabs) {
           const btn = document.createElement('button');
@@ -4675,39 +4806,11 @@ ${spineItems.join('\n')}
           countSpan.className = 'lib-section-count';
           countSpan.textContent = String(t.count);
           btn.append(labelSpan, countSpan);
-
-          let lpTimer = null;
-          let lpTriggered = false;
-          const clearLp = () => {
-            if (lpTimer) {
-              clearTimeout(lpTimer);
-              lpTimer = null;
-            }
-          };
-          btn.addEventListener('touchstart', () => {
-            lpTriggered = false;
-            clearLp();
-            lpTimer = setTimeout(() => {
-              lpTriggered = true;
-              openSectionsModal();
-            }, 520);
-          }, { passive: true });
-          btn.addEventListener('touchmove', clearLp, { passive: true });
-          btn.addEventListener('touchend', clearLp, { passive: true });
-          btn.addEventListener('touchcancel', clearLp, { passive: true });
-
-          btn.addEventListener('click', () => {
-            if (lpTriggered) {
-              lpTriggered = false;
-              return;
-            }
-            const curIdx = tabs.findIndex((x) => x.id === State.activeSectionId);
-            const targetIdx = tabs.findIndex((x) => x.id === t.id);
-            const dir = targetIdx > curIdx ? 1 : (targetIdx < curIdx ? -1 : 0);
-            setActiveSection(t.id, dir);
-          });
-          el.librarySectionTabs.appendChild(btn);
+          frag.appendChild(btn);
         }
+
+        el.librarySectionTabs.innerHTML = '';
+        el.librarySectionTabs.appendChild(frag);
 
         if (el.btnManageSections) {
           const hasSections = State.sections.length > 0;
@@ -4979,10 +5082,10 @@ ${spineItems.join('\n')}
         el.modalRenameWrap.classList.add('hidden');
       }
 
-      function getFilteredSortedBooks() {
+      function getFilteredSortedBooks(progressMapOpt, validIdsOpt) {
         const q = (State.libraryQuery || '').trim().toLowerCase();
         let list = State.books.slice();
-        const validIds = getValidSectionIdSet();
+        const validIds = validIdsOpt || getValidSectionIdSet();
         if (State.activeSectionId === ALL_SECTION_ID) {
           list = list.filter((b) => !b.sectionId || !validIds.has(b.sectionId));
         } else if (State.activeSectionId && validIds.has(State.activeSectionId)) {
@@ -5000,21 +5103,59 @@ ${spineItems.join('\n')}
           if (sort === 'title') return (a.title || '').localeCompare(b.title || '');
           if (sort === 'chapters') return (b.chapters?.length || 0) - (a.chapters?.length || 0);
           if (sort === 'progress') {
-            return getBookProgressStats(b).fraction - getBookProgressStats(a).fraction;
+            const pa = progressMapOpt ? progressMapOpt.get(a.id) : getBookProgressStats(a);
+            const pb = progressMapOpt ? progressMapOpt.get(b.id) : getBookProgressStats(b);
+            return pa.fraction - pb.fraction;
           }
           return (b.lastOpenedAt || b.createdAt || 0) - (a.lastOpenedAt || a.createdAt || 0);
         });
         return list;
       }
 
+      function computeLibrarySnapshot() {
+        const validIds = getValidSectionIdSet();
+        const counts = new Map();
+        const progressMap = new Map();
+        let unassignedCount = 0;
+        let totalChapters = 0;
+        for (const b of State.books) {
+          totalChapters += (b.chapters ? b.chapters.length : 0);
+          const sid = (typeof b.sectionId === 'string' && b.sectionId) ? b.sectionId : null;
+          if (sid && validIds.has(sid)) {
+            counts.set(sid, (counts.get(sid) || 0) + 1);
+          } else {
+            unassignedCount += 1;
+          }
+          progressMap.set(b.id, getBookProgressStats(b));
+        }
+        const tabs = State.sections.map((s) => ({
+          id: s.id,
+          name: s.name,
+          count: counts.get(s.id) || 0,
+          isAll: false
+        }));
+        if (State.showAllTab || State.sections.length === 0 || unassignedCount > 0) {
+          tabs.push({
+            id: ALL_SECTION_ID,
+            name: 'All',
+            count: unassignedCount,
+            isAll: true
+          });
+        }
+        return { validIds, progressMap, totalChapters, tabs };
+      }
+
       function renderLibraryView() {
+        const snap = computeLibrarySnapshot();
+        if (!snap.tabs.some((t) => t.id === State.activeSectionId)) {
+          State.activeSectionId = snap.tabs.length ? snap.tabs[0].id : ALL_SECTION_ID;
+        }
         el.libraryCountBadge.textContent = String(State.books.length);
-        const totalChapters = State.books.reduce((sum, b) => sum + (b.chapters?.length || 0), 0);
-        el.libraryViewSubtitle.textContent = `• ${State.books.length} ${State.books.length === 1 ? 'novel' : 'novels'} (${totalChapters.toLocaleString()} ch)`;
+        el.libraryViewSubtitle.textContent = `• ${State.books.length} ${State.books.length === 1 ? 'novel' : 'novels'} (${snap.totalChapters.toLocaleString()} ch)`;
 
         // Show quick resume pill only when user has an active book
         if (State.activeBook) {
-          const ap = getBookProgressStats(State.activeBook);
+          const ap = snap.progressMap.get(State.activeBook.id) || getBookProgressStats(State.activeBook);
           el.btnBackToReader.textContent = ap.hasStarted
           ? (ap.curCh > 0 ? `Resume Ch ${ap.curCh} →` : 'Resume Intro →')
           : 'Open Reader →';
@@ -5023,10 +5164,10 @@ ${spineItems.join('\n')}
           el.btnBackToReader.classList.add('hidden');
         }
 
-        renderSectionTabs();
-        el.libraryViewGrid.innerHTML = '';
+        renderSectionTabs(snap.tabs);
+        const frag = document.createDocumentFragment();
 
-        const list = getFilteredSortedBooks();
+        const list = getFilteredSortedBooks(snap.progressMap, snap.validIds);
         if (!list.length) {
           const empty = document.createElement('div');
           empty.className = 'col-span-full text-center py-12 px-4 rounded-2xl surface border bdr text-sm muted';
@@ -5058,22 +5199,26 @@ ${spineItems.join('\n')}
           } else {
             empty.textContent = 'Your library is empty. Tap + Import to add an .EPUB or .TXT novel.';
           }
-          el.libraryViewGrid.appendChild(empty);
+          frag.appendChild(empty);
+          el.libraryViewGrid.innerHTML = '';
+          el.libraryViewGrid.appendChild(frag);
           return;
         }
 
         for (const b of list) {
           const isCurrent = State.activeBook && State.activeBook.id === b.id;
-          const prog = getBookProgressStats(b);
+          const prog = snap.progressMap.get(b.id) || getBookProgressStats(b);
           const remaining = Math.max(0, prog.totalCh - prog.curCh);
           const isDone = prog.pct >= 100 || b.status === 'Completed';
-          const hasImage = normalizeCover(b.cover).type === 'image';
+          const coverType = normalizeCover(b.cover).type;
+          const hasImage = coverType === 'image';
 
           const tile = document.createElement('div');
           tile.className = 'flex flex-col gap-1.5 min-w-0';
 
           // Portrait poster cover box (tapping opens Novel Detail Page!)
           const coverWrap = document.createElement('div');
+          coverWrap.dataset.openDetailId = b.id;
           coverWrap.className = 'relative w-full aspect-[2/3] rounded-xl overflow-hidden cursor-pointer select-none transition active:scale-[0.98]';
           if (isCurrent) {
             coverWrap.style.boxShadow = '0 0 0 2px var(--accent)';
@@ -5110,7 +5255,7 @@ ${spineItems.join('\n')}
           // Bottom compact progress + ⋮ menu strip (matches inspiration photo 1)
           const strip = document.createElement('div');
           strip.className = 'absolute bottom-0 left-0 right-0 px-1.5 py-1 flex items-center justify-between gap-1 text-[10px] font-semibold';
-          if (hasImage || normalizeCover(b.cover).type === 'color') {
+          if (hasImage || coverType === 'color') {
             strip.style.background = 'linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.78) 100%)';
             strip.style.color = '#ffffff';
           } else {
@@ -5125,40 +5270,33 @@ ${spineItems.join('\n')}
 
           const menuBtn = document.createElement('button');
           menuBtn.type = 'button';
+          menuBtn.dataset.cardMenuId = b.id;
           menuBtn.className = 'w-5 h-5 rounded-md flex items-center justify-center shrink-0 hover:opacity-80';
           menuBtn.setAttribute('aria-label', `Options for ${b.title}`);
           menuBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
-          menuBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openCardMenu(menuBtn, b);
-          });
 
           strip.append(progTxt, menuBtn);
           coverWrap.appendChild(strip);
 
-          coverWrap.addEventListener('click', () => {
-            if (Date.now() - State.lastSectionSwipeAt < 320) return;
-            openDetailView(b.id, 'info');
-          });
-
           // 2-line title below cover
           const titleEl = document.createElement('button');
           titleEl.type = 'button';
+          titleEl.dataset.openDetailId = b.id;
           titleEl.className = 'text-left text-[12px] sm:text-[13px] font-medium leading-snug line-clamp-2 hover:opacity-80';
           titleEl.textContent = b.title;
-          titleEl.addEventListener('click', () => {
-            if (Date.now() - State.lastSectionSwipeAt < 320) return;
-            openDetailView(b.id, 'info');
-          });
 
           tile.append(coverWrap, titleEl);
-          el.libraryViewGrid.appendChild(tile);
+          frag.appendChild(tile);
         }
+
+        el.libraryViewGrid.innerHTML = '';
+        el.libraryViewGrid.appendChild(frag);
       }
 
       function renderLibraryList() {
+        State.libraryListDirty = false;
         el.libraryCountBadge.textContent = String(State.books.length);
-        el.libraryList.innerHTML = '';
+        const frag = document.createDocumentFragment();
         for (const b of State.books) {
           const isCurrent = State.activeBook && State.activeBook.id === b.id;
           const card = document.createElement('div');
@@ -5206,13 +5344,16 @@ ${spineItems.join('\n')}
             card.appendChild(delBtn);
           }
 
-          el.libraryList.appendChild(card);
+          frag.appendChild(card);
         }
+        el.libraryList.innerHTML = '';
+        el.libraryList.appendChild(frag);
       }
 
       function renderRulesList() {
         const book = State.activeBook;
         if (!book) return;
+        State.rulesDrawerDirty = false;
         const rules = getEffectiveRules(book);
         const counts = getParagraphEditCounts(book);
 
@@ -5232,6 +5373,7 @@ ${spineItems.join('\n')}
           el.rulesList.appendChild(empty);
           return;
         }
+        const frag = document.createDocumentFragment();
 
         for (const rule of rules) {
           const isGlobal = rule.scope === 'global';
@@ -5328,8 +5470,9 @@ ${spineItems.join('\n')}
           btns.append(editBtn, delBtn);
           bottom.append(flagsWrap, btns);
           row.append(top, bottom);
-          el.rulesList.appendChild(row);
+          frag.appendChild(row);
         }
+        el.rulesList.appendChild(frag);
       }
 
       function addVariationInput(initialVal = '') {
@@ -5444,9 +5587,12 @@ ${spineItems.join('\n')}
         el.tabChapters.style.color = isCh ? 'var(--accent)' : 'var(--text-muted)';
         el.tabLibrary.style.backgroundColor = !isCh ? 'var(--accent-soft)' : 'transparent';
         el.tabLibrary.style.color = !isCh ? 'var(--accent)' : 'var(--text-muted)';
+        if (isCh && State.chaptersDrawerDirty && State.activeBook) renderChaptersList();
+        if (!isCh && State.libraryListDirty) renderLibraryList();
       }
 
       function openRulesDrawer(prefillFind = '') {
+        if (State.rulesDrawerDirty && State.activeBook) renderRulesList();
         el.drawerRulesWrap.classList.remove('hidden');
         if (prefillFind) {
           resetRuleForm();
@@ -6123,12 +6269,149 @@ ${spineItems.join('\n')}
       }, { passive: true });
 
       el.librarySearchInput.addEventListener('input', () => {
-        State.libraryQuery = el.librarySearchInput.value;
-        renderLibraryView();
+        const nextVal = el.librarySearchInput.value;
+        State.libraryQuery = nextVal;
+        if (State.librarySearchTimer) {
+          clearTimeout(State.librarySearchTimer);
+          State.librarySearchTimer = null;
+        }
+        if (nextVal === '') {
+          renderLibraryView();
+          return;
+        }
+        State.librarySearchTimer = setTimeout(() => {
+          State.librarySearchTimer = null;
+          renderLibraryView();
+        }, 90);
       });
       el.librarySortSelect.addEventListener('change', () => {
         State.librarySort = el.librarySortSelect.value;
         renderLibraryView();
+      });
+
+      // Delegated events: Chapter paragraphs, Chapters list, Library grid, Section tabs
+      el.chapterContent.addEventListener('click', (ev) => {
+        const target = ev.target;
+        if (!target || !target.closest) return;
+
+        const restoreBtn = target.closest('[data-para-restore]');
+        if (restoreBtn) {
+          ev.stopPropagation();
+          resetParagraphEdit(Number(restoreBtn.dataset.paraRestore));
+          return;
+        }
+        const delBtn = target.closest('[data-para-delete]');
+        if (delBtn) {
+          deleteParagraph(Number(delBtn.dataset.paraDelete));
+          return;
+        }
+        const resetBtn = target.closest('[data-para-reset]');
+        if (resetBtn) {
+          resetParagraphEdit(Number(resetBtn.dataset.paraReset));
+          return;
+        }
+        const cancelBtn = target.closest('[data-para-cancel]');
+        if (cancelBtn) {
+          State.editingParagraphIdx = null;
+          if (State.currentChapterEntry) renderParagraphs(State.currentChapterEntry);
+          return;
+        }
+        const saveBtn = target.closest('[data-para-save]');
+        if (saveBtn) {
+          const wrap = saveBtn.closest('.para-block');
+          const ta = wrap ? wrap.querySelector('.para-editor-textarea') : null;
+          if (ta) saveParagraphEdit(Number(saveBtn.dataset.paraSave), ta.value);
+          return;
+        }
+        const editBtn = target.closest('[data-para-edit]');
+        if (editBtn) {
+          ev.stopPropagation();
+          State.editingParagraphIdx = Number(editBtn.dataset.paraEdit);
+          hideSelectionPill();
+          if (State.currentChapterEntry) renderParagraphs(State.currentChapterEntry);
+          return;
+        }
+        if (target.closest('textarea, button')) return;
+        const pEl = target.closest('p');
+        if (!pEl) return;
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+        const hitEl = target.closest('[data-rule-id]');
+        if (hitEl && !State.prefs.paragraphEditMode) {
+          const ruleId = hitEl.getAttribute('data-rule-id');
+          if (ruleId) {
+            ev.stopPropagation();
+            openRuleForEditing(ruleId);
+            return;
+          }
+        }
+        const wrap = pEl.closest('.para-block');
+        if (wrap && (State.prefs.paragraphEditMode || wrap.classList.contains('is-edited'))) {
+          State.editingParagraphIdx = Number(wrap.dataset.pIdx);
+          hideSelectionPill();
+          if (State.currentChapterEntry) renderParagraphs(State.currentChapterEntry);
+        }
+      });
+
+      el.chaptersList.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-ch-idx]') : null;
+        if (!btn) return;
+        jumpToChapter(Number(btn.dataset.chIdx));
+        closeChaptersDrawer();
+      });
+
+      el.libraryViewGrid.addEventListener('click', (ev) => {
+        const target = ev.target;
+        if (!target || !target.closest) return;
+        const menuBtn = target.closest('[data-card-menu-id]');
+        if (menuBtn) {
+          ev.stopPropagation();
+          const book = State.books.find((b) => b.id === menuBtn.dataset.cardMenuId);
+          if (book) openCardMenu(menuBtn, book);
+          return;
+        }
+        const detailEl = target.closest('[data-open-detail-id]');
+        if (detailEl) {
+          if (Date.now() - State.lastSectionSwipeAt < 320) return;
+          openDetailView(detailEl.dataset.openDetailId, 'info');
+        }
+      });
+
+      let tabLpTimer = null;
+      let tabLpTriggered = false;
+      const clearTabLp = () => {
+        if (tabLpTimer) {
+          clearTimeout(tabLpTimer);
+          tabLpTimer = null;
+        }
+      };
+      el.librarySectionTabs.addEventListener('touchstart', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-section-id]') : null;
+        if (!btn) return;
+        tabLpTriggered = false;
+        clearTabLp();
+        tabLpTimer = setTimeout(() => {
+          tabLpTriggered = true;
+          openSectionsModal();
+        }, 520);
+      }, { passive: true });
+      el.librarySectionTabs.addEventListener('touchmove', clearTabLp, { passive: true });
+      el.librarySectionTabs.addEventListener('touchend', clearTabLp, { passive: true });
+      el.librarySectionTabs.addEventListener('touchcancel', clearTabLp, { passive: true });
+      el.librarySectionTabs.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-section-id]') : null;
+        if (!btn) return;
+        if (tabLpTriggered) {
+          tabLpTriggered = false;
+          return;
+        }
+        const targetId = btn.dataset.sectionId;
+        const tabEls = Array.from(el.librarySectionTabs.querySelectorAll('[data-section-id]'));
+        const curIdx = tabEls.findIndex((x) => x.dataset.sectionId === State.activeSectionId);
+        const targetIdx = tabEls.findIndex((x) => x.dataset.sectionId === targetId);
+        const dir = targetIdx > curIdx ? 1 : (targetIdx < curIdx ? -1 : 0);
+        setActiveSection(targetId, dir);
       });
 
       // Library Sections management & Move to Section events
@@ -6183,6 +6466,19 @@ ${spineItems.join('\n')}
       let libSwipeAxis = null;
       let libSwipeTracking = false;
       let libSwipeSnapTimer = null;
+      let libSwipeTabCount = 0;
+      let libSwipeTabIdx = 0;
+      let libSwipeAtStart = false;
+      let libSwipeAtEnd = false;
+      const standaloneMq = window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null;
+      let cachedIsStandalone = Boolean((standaloneMq && standaloneMq.matches) || window.navigator.standalone === true);
+      if (standaloneMq) {
+        const onStandaloneChange = (ev) => {
+          cachedIsStandalone = Boolean(ev.matches || window.navigator.standalone === true);
+        };
+        if (standaloneMq.addEventListener) standaloneMq.addEventListener('change', onStandaloneChange);
+        else if (standaloneMq.addListener) standaloneMq.addListener(onStandaloneChange);
+      }
 
       function clearLibSwipeGridTransform(animate) {
         if (libSwipeSnapTimer) {
@@ -6245,13 +6541,17 @@ ${spineItems.join('\n')}
         if (document.activeElement === el.librarySearchInput) return;
         const target = e.target;
         if (target && target.closest && target.closest('.sticky, input, textarea, select, #library-section-tabs, #library-card-menu, #btn-manage-sections, #btn-library-typo, #btn-back-to-reader')) return;
-        if (getEffectiveSectionTabs().length < 2) return;
+        const tabs = getEffectiveSectionTabs();
+        if (tabs.length < 2) return;
         const x = e.touches[0].clientX;
         const y = e.touches[0].clientY;
-        const isStandalone = Boolean((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
-        const edgeMargin = isStandalone ? 0 : 12;
+        const edgeMargin = cachedIsStandalone ? 0 : 12;
         if (x < edgeMargin || x > window.innerWidth - edgeMargin) return;
         clearLibSwipeGridTransform(false);
+        libSwipeTabCount = tabs.length;
+        libSwipeTabIdx = tabs.findIndex((t) => t.id === State.activeSectionId);
+        libSwipeAtStart = libSwipeTabIdx <= 0;
+        libSwipeAtEnd = libSwipeTabIdx >= libSwipeTabCount - 1;
         libSwipeStartX = x;
         libSwipeStartY = y;
         libSwipeLastX = x;
@@ -6268,16 +6568,16 @@ ${spineItems.join('\n')}
         const dy = touch.clientY - libSwipeStartY;
         if (libSwipeAxis === null && (Math.abs(dx) >= 8 || Math.abs(dy) >= 8)) {
           libSwipeAxis = Math.abs(dx) > Math.abs(dy) * 1.05 ? 'x' : 'y';
+          if (libSwipeAxis === 'x' && el.libraryViewGrid) {
+            el.libraryViewGrid.style.transition = 'none';
+          }
         }
         if (libSwipeAxis === 'x') {
           if (e.cancelable) e.preventDefault();
-          const tabs = getEffectiveSectionTabs();
-          const idx = tabs.findIndex((t) => t.id === State.activeSectionId);
-          const atBoundary = (dx > 0 && idx <= 0) || (dx < 0 && idx >= tabs.length - 1);
+          const atBoundary = (dx > 0 && libSwipeAtStart) || (dx < 0 && libSwipeAtEnd);
           const offset = atBoundary
             ? Math.max(-36, Math.min(36, dx * 0.25))
             : Math.max(-72, Math.min(72, dx * 0.45));
-          el.libraryViewGrid.style.transition = 'none';
           el.libraryViewGrid.style.transform = `translateX(${offset}px)`;
         }
       }, { passive: false });
@@ -7072,10 +7372,14 @@ ${spineItems.join('\n')}
         ensureValidActiveSection(true);
         const preferred = saved.find((b) => b.id === State.prefs.lastBookId) || saved[0];
         State.activeBook = preferred;
-        renderActiveBook(false);
+        State.readerRenderDirty = true;
         setView('library');
-        // Automatically pull covers for already-imported EPUBs that haven't been checked yet
-        backfillEpubCovers();
+        // Defer cover backfill until idle so Home paints immediately
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(() => backfillEpubCovers(), { timeout: 1500 });
+        } else {
+          setTimeout(() => backfillEpubCovers(), 400);
+        }
       }
 
       boot();
