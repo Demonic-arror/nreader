@@ -224,6 +224,370 @@
       opacity: 0.28;
     }
 
+    /* Option A: Compact Context-Split Settings Sheet */
+    #modal-typo-wrap .typo-card {
+      padding: 16px;
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      #modal-typo-wrap .typo-card {
+        padding: 20px;
+      }
+    }
+    .settings-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 3px;
+      border-radius: 12px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+    }
+    .settings-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .settings-tab.active {
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      border-color: var(--border-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .settings-section-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .settings-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.01em;
+    }
+    .settings-theme-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .theme-choice-btn,
+    .theme-custom-btn {
+      position: relative;
+      height: 36px;
+      padding: 0 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    .theme-custom-btn {
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+    }
+    .theme-choice-btn.active,
+    .theme-custom-btn.active {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 2px var(--accent);
+      transform: scale(1.02);
+    }
+    .theme-choice-btn.active::after,
+    .theme-custom-btn.active::after {
+      content: "✓";
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+    #custom-bg-chip-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      background: conic-gradient(#f59e0b, #ef4444, #8b5cf6, #3b82f6, #10b981, #f59e0b);
+      box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.45);
+    }
+    #custom-bg-panel {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-apply-bg-secondary {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .font-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      scrollbar-width: none;
+      padding: 2px 1px 4px;
+    }
+    .font-strip::-webkit-scrollbar {
+      display: none;
+    }
+    .font-strip .font-choice-btn {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+    .settings-stepper-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-stepper-btn {
+      width: 34px;
+      height: 30px;
+      border-radius: 8px;
+      background-color: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .settings-stepper-btn:active {
+      opacity: 0.75;
+    }
+    .settings-edit-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+    }
+    .settings-secondary-link {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+    .settings-secondary-link:hover {
+      opacity: 0.9;
+    }
+    .settings-tabs.hidden,
+    .settings-section-stack.hidden,
+    .settings-edit-card.hidden,
+    #custom-bg-panel.hidden,
+    #library-sections-bar.hidden,
+    #modal-sections-wrap.hidden,
+    #modal-move-section-wrap.hidden {
+      display: none;
+    }
+
+    /* Minimalist Swipeable Library Sections */
+    .library-sections-bar {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      border-bottom: 1px solid var(--border-color);
+      min-width: 0;
+    }
+    .library-section-tabs {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+      scrollbar-width: none;
+    }
+    .library-section-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .lib-section-tab {
+      position: relative;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 11px 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .lib-section-tab.active {
+      color: var(--text-main);
+      font-weight: 700;
+      border-bottom-color: var(--accent);
+    }
+    .lib-section-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      opacity: 0.78;
+    }
+    .lib-section-tab.active .lib-section-count {
+      color: var(--accent);
+      opacity: 1;
+    }
+    .btn-manage-sections {
+      flex: 0 0 auto;
+      width: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      background: transparent;
+      border: 0;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .btn-manage-sections:hover {
+      color: var(--accent);
+      background-color: var(--bg-subtle);
+    }
+    #library-view-grid-wrap {
+      touch-action: pan-y;
+      overflow-x: clip;
+    }
+    @keyframes sectionSlideFromRight {
+      from { opacity: 0.35; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes sectionSlideFromLeft {
+      from { opacity: 0.35; transform: translateX(-18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    #library-view-grid.section-slide-left {
+      animation: sectionSlideFromRight 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #library-view-grid.section-slide-right {
+      animation: sectionSlideFromLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #modal-sections-wrap .sections-card,
+    #modal-move-section-wrap .move-section-card {
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: 16px;
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      #modal-sections-wrap .sections-card,
+      #modal-move-section-wrap .move-section-card {
+        padding: 20px;
+      }
+    }
+    .section-manage-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+    }
+    .section-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .section-icon-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .section-icon-btn.danger {
+      color: #ef4444;
+    }
+    .move-section-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+    }
+    .move-section-option.active {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
     /* Font stacks */
     .font-book { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Cambria, serif; }
     .font-modern-serif { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
@@ -364,8 +728,20 @@
         </div>
       </div>
 
+      <!-- Minimalist Underline Section Tabs (swipe grid left/right on mobile) -->
+      <div id="library-sections-bar" class="library-sections-bar">
+        <div id="library-section-tabs" class="library-section-tabs" role="tablist" aria-label="Library sections"></div>
+        <button id="btn-manage-sections" type="button" class="btn-manage-sections" title="Manage Sections" aria-label="Manage Sections">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      </div>
+
       <!-- Compact Poster Cover Grid (3 cols mobile, up to 6 cols desktop) -->
-      <div id="library-view-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-2.5 gap-y-4 sm:gap-x-4 sm:gap-y-5"></div>
+      <div id="library-view-grid-wrap">
+        <div id="library-view-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-2.5 gap-y-4 sm:gap-x-4 sm:gap-y-5"></div>
+      </div>
 
       <!-- Subtle Import Drop Hint -->
       <label id="library-view-dropzone" for="library-view-import-input"
@@ -516,7 +892,7 @@
       <div id="onboarding-tip" class="mb-6 p-3.5 rounded-xl border bdr surface text-xs sm:text-sm flex items-start justify-between gap-3">
         <div class="muted leading-relaxed">
           <strong style="color: var(--text-main)">Live Mode Active:</strong>
-          Use <strong>Rules</strong> or <strong>Aa (Settings)</strong> anytime to add a word rule, turn on Paragraph Edit Mode, or toggle word highlights—no accidental taps while reading. Changes apply immediately to this chapter and pre-cache the next 2 chapters.
+          Use <strong>Rules</strong> or <strong>the gear icon (Settings)</strong> anytime to add a word rule, turn on Paragraph Edit Mode, or toggle word highlights—no accidental taps while reading. Changes apply immediately to this chapter and pre-cache the next 2 chapters.
         </div>
         <button id="btn-dismiss-tip" type="button" class="muted hover:opacity-75 shrink-0 p-1" aria-label="Dismiss tip">✕</button>
       </div>
@@ -707,103 +1083,30 @@
     </aside>
   </div>
 
-  <!-- Popover Modal: Settings & Edit Tools -->
+  <!-- Popover Modal: Settings (Context-Split Bottom Sheet) -->
   <div id="modal-typo-wrap" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
     style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
     <div id="modal-typo-backdrop" class="drawer-backdrop fixed inset-0"></div>
-    <div class="typo-card surface relative z-10 w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-4">
+    <div class="typo-card surface relative z-10 w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl flex flex-col">
       <div class="flex items-center justify-between">
-        <h3 id="modal-typo-title" class="font-semibold text-base">Settings & Edit Tools</h3>
+        <h3 id="modal-typo-title" class="font-semibold text-base">Settings</h3>
         <button id="btn-close-typo" type="button" class="p-1.5 rounded-lg subtle muted" aria-label="Close">✕</button>
       </div>
 
-      <!-- Physical Quick Edit Buttons (shown only while reading a novel) -->
-      <div id="settings-edit-novel-section" class="p-3 rounded-xl subtle flex flex-col gap-2.5">
-        <div class="text-xs font-semibold muted uppercase tracking-wider">Edit Novel</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btn-settings-add-word" type="button"
-            class="py-2.5 px-3 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5"
-            style="background-color: var(--accent)">
-            <span>+ Add Word Rule</span>
-          </button>
-          <button id="btn-settings-edit-para" type="button"
-            class="py-2.5 px-3 rounded-xl text-xs font-semibold border bdr surface flex items-center justify-center gap-1.5">
-            <span id="label-settings-edit-para">Edit Paragraphs: OFF</span>
-          </button>
-        </div>
-
-        <div class="flex flex-col gap-2 pt-1.5 border-t bdr text-xs">
-          <label class="flex items-center justify-between cursor-pointer select-none">
-            <span>Highlight replaced words</span>
-            <input id="toggle-highlight-settings" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
-          </label>
-          <label class="flex items-center justify-between cursor-pointer select-none">
-            <span>Bottom replace bar on text select</span>
-            <input id="toggle-selection-bar" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
-          </label>
-        </div>
+      <!-- Segmented Tabs (shown only while reading a novel) -->
+      <div id="settings-tabs" class="settings-tabs hidden" role="tablist" aria-label="Settings sections">
+        <button id="tab-settings-display" type="button" role="tab" aria-selected="true" aria-controls="settings-appearance-section" class="settings-tab active">Display</button>
+        <button id="tab-settings-editing" type="button" role="tab" aria-selected="false" aria-controls="settings-edit-novel-section" class="settings-tab">Editing</button>
       </div>
 
-      <!-- Theme Selector + Lightweight Hex Background Code -->
-      <div>
-        <div class="text-xs font-medium muted mb-2">Theme & Background Code</div>
-        <div class="grid grid-cols-3 gap-2 mb-2.5">
-          <button type="button" data-theme-choice="light" class="theme-choice-btn py-2 rounded-xl border text-xs font-semibold bg-[#faf8f5] text-[#1f1d1a] border-[#d6cfc3]">Light</button>
-          <button type="button" data-theme-choice="sepia" class="theme-choice-btn py-2 rounded-xl border text-xs font-semibold bg-[#f4ecd8] text-[#3b2f20] border-[#d8c7a3]">Sepia</button>
-          <button type="button" data-theme-choice="dark" class="theme-choice-btn py-2 rounded-xl border text-xs font-semibold bg-[#121316] text-[#e6e4df] border-[#333742]">Dark</button>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span id="custom-bg-swatch" class="w-7 h-8 rounded-lg border bdr shrink-0" style="background-color: var(--bg-page)"></span>
-          <input id="input-custom-bg" type="text" maxlength="7" placeholder="Hex code (e.g. 000)"
-            autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
-            class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bdr surface text-base sm:text-xs font-mono outline-none focus:ring-2 focus:ring-amber-500" />
-          <button id="btn-apply-bg" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white shrink-0" style="background-color: var(--accent)">Apply</button>
-          <button id="btn-clear-bg" type="button" class="px-2 py-1.5 rounded-lg border bdr surface text-xs muted shrink-0" title="Reset custom color">Reset</button>
-        </div>
-      </div>
-
-      <!-- Font Family -->
-      <div>
-        <div class="text-xs font-medium muted mb-2">Font Family</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" data-font-choice="font-book" class="font-choice-btn font-book py-2 px-3 rounded-xl border bdr text-sm">Book Serif</button>
-          <button type="button" data-font-choice="font-modern-serif" class="font-choice-btn font-modern-serif py-2 px-3 rounded-xl border bdr text-sm">Palatino</button>
-          <button type="button" data-font-choice="font-sans-reader" class="font-choice-btn font-sans-reader py-2 px-3 rounded-xl border bdr text-sm">Clean Sans</button>
-          <button type="button" data-font-choice="font-nunito" class="font-choice-btn font-nunito py-2 px-3 rounded-xl border bdr text-sm">Nunito</button>
-          <button type="button" data-font-choice="font-mono-reader" class="font-choice-btn font-mono-reader col-span-2 py-2 px-3 rounded-xl border bdr text-sm">Monospace</button>
-        </div>
-      </div>
-
-      <!-- Font Size -->
-      <div>
-        <div class="flex items-center justify-between text-xs mb-1.5">
-          <span class="font-medium muted">Font Size</span>
-          <span id="label-font-size" class="font-semibold">19px</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-font-dec" type="button" class="w-9 h-8 rounded-lg subtle font-bold text-sm">A-</button>
-          <input id="slider-font-size" type="range" min="14" max="28" step="1" value="19" class="flex-1 accent-amber-600" />
-          <button id="btn-font-inc" type="button" class="w-9 h-8 rounded-lg subtle font-bold text-sm">A+</button>
-        </div>
-      </div>
-
-      <!-- Line Height -->
-      <div>
-        <div class="flex items-center justify-between text-xs mb-1.5">
-          <span class="font-medium muted">Line Height</span>
-          <span id="label-line-height" class="font-semibold">1.75</span>
-        </div>
-        <input id="slider-line-height" type="range" min="1.3" max="2.3" step="0.05" value="1.75" class="w-full accent-amber-600" />
-      </div>
-
-      <!-- Backup Content (Full Library Transfer: iOS <-> Android <-> PC) -->
-      <div class="p-3 rounded-xl subtle flex flex-col gap-2 border bdr">
+      <!-- Backup Content (shown on Library/Home above Appearance, hidden in Reader) -->
+      <div id="settings-backup-section" class="p-3 rounded-xl subtle flex flex-col gap-2 border bdr">
         <div class="flex items-center justify-between gap-2">
           <div class="text-xs font-semibold muted uppercase tracking-wider">Backup Content</div>
           <span id="settings-version-label" class="text-[10px] font-semibold muted"></span>
         </div>
         <p class="text-[11px] muted leading-snug">
-          Move your entire library (all books, covers, progress, edits, and word rules) between iOS, Android, and PC in one file.
+          Export or restore your library, progress, edits, and rules.
         </p>
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-backup-export-full" type="button"
@@ -817,6 +1120,93 @@
           </label>
         </div>
         <div id="backup-status-msg" class="hidden text-[11px] muted"></div>
+      </div>
+
+      <!-- Compact Appearance Controls (Display tab in Reader, below Backup on Library) -->
+      <div id="settings-appearance-section" class="settings-section-stack">
+        <!-- Theme Selector + Collapsible Custom Hex -->
+        <div>
+          <div class="settings-section-label">Theme</div>
+          <div class="settings-theme-row">
+            <button type="button" data-theme-choice="light" class="theme-choice-btn bg-[#faf8f5] text-[#1f1d1a] border-[#d6cfc3]">Light</button>
+            <button type="button" data-theme-choice="sepia" class="theme-choice-btn bg-[#f4ecd8] text-[#3b2f20] border-[#d8c7a3]">Sepia</button>
+            <button type="button" data-theme-choice="dark" class="theme-choice-btn bg-[#121316] text-[#e6e4df] border-[#333742]">Dark</button>
+            <button id="btn-custom-bg-toggle" type="button" class="theme-custom-btn" aria-expanded="false" aria-controls="custom-bg-panel">
+              <span id="custom-bg-chip-dot" aria-hidden="true"></span>
+              <span>Custom</span>
+            </button>
+          </div>
+          <div id="custom-bg-panel" class="hidden">
+            <span id="custom-bg-swatch" class="w-7 h-8 rounded-lg border bdr shrink-0" style="background-color: var(--bg-page)"></span>
+            <input id="input-custom-bg" type="text" maxlength="7" placeholder="Hex (e.g. 000)"
+              autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+              class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bdr surface text-base sm:text-xs font-mono outline-none focus:ring-2 focus:ring-amber-500" />
+            <button id="btn-apply-bg" type="button" class="btn-apply-bg-secondary">Apply</button>
+            <button id="btn-clear-bg" type="button" class="px-2 py-1.5 rounded-lg border bdr surface text-xs muted shrink-0" title="Reset custom color">Reset</button>
+          </div>
+        </div>
+
+        <!-- Font Family (Horizontal scrollable pill strip) -->
+        <div>
+          <div class="settings-section-label">Font Family</div>
+          <div class="font-strip" role="group" aria-label="Font family">
+            <button type="button" data-font-choice="font-book" class="font-choice-btn font-book border bdr">Book Serif</button>
+            <button type="button" data-font-choice="font-modern-serif" class="font-choice-btn font-modern-serif border bdr">Palatino</button>
+            <button type="button" data-font-choice="font-sans-reader" class="font-choice-btn font-sans-reader border bdr">Clean Sans</button>
+            <button type="button" data-font-choice="font-nunito" class="font-choice-btn font-nunito border bdr">Nunito</button>
+            <button type="button" data-font-choice="font-mono-reader" class="font-choice-btn font-mono-reader border bdr">Monospace</button>
+          </div>
+        </div>
+
+        <!-- Font Size -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-medium muted">Font Size</span>
+            <span id="label-font-size" class="font-semibold">19px</span>
+          </div>
+          <div class="settings-stepper-row">
+            <button id="btn-font-dec" type="button" class="settings-stepper-btn" aria-label="Decrease font size">A-</button>
+            <input id="slider-font-size" type="range" min="14" max="28" step="1" value="19" class="flex-1 accent-amber-600" />
+            <button id="btn-font-inc" type="button" class="settings-stepper-btn" aria-label="Increase font size">A+</button>
+          </div>
+        </div>
+
+        <!-- Line Height -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-medium muted">Line Height</span>
+            <span id="label-line-height" class="font-semibold">1.75</span>
+          </div>
+          <div class="settings-stepper-row">
+            <button id="btn-lh-dec" type="button" class="settings-stepper-btn" aria-label="Decrease line height">−</button>
+            <input id="slider-line-height" type="range" min="1.3" max="2.3" step="0.05" value="1.75" class="flex-1 accent-amber-600" />
+            <button id="btn-lh-inc" type="button" class="settings-stepper-btn" aria-label="Increase line height">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reader Editing Panel (Editing tab in Reader only) -->
+      <div id="settings-edit-novel-section" class="settings-edit-card hidden">
+        <button id="btn-settings-edit-para" type="button"
+          class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold border bdr surface flex items-center justify-center gap-1.5">
+          <span id="label-settings-edit-para">Edit Paragraphs: OFF</span>
+        </button>
+
+        <div class="flex flex-col gap-2 pt-2 border-t bdr text-xs">
+          <label class="flex items-center justify-between cursor-pointer select-none">
+            <span>Bottom replace bar on text select</span>
+            <input id="toggle-selection-bar" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer select-none muted">
+            <span>Highlight replaced words</span>
+            <input id="toggle-highlight-settings" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
+          </label>
+        </div>
+
+        <button id="btn-settings-add-word" type="button" class="settings-secondary-link">
+          <span>Manage Word Rules</span>
+          <span aria-hidden="true" style="color: var(--accent)">→</span>
+        </button>
       </div>
     </div>
   </div>
@@ -899,6 +1289,52 @@
     </div>
   </div>
 
+  <!-- In-Page Modal: Manage Library Sections -->
+  <div id="modal-sections-wrap" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
+    style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
+    <div id="modal-sections-backdrop" class="drawer-backdrop fixed inset-0"></div>
+    <div class="sections-card surface relative z-10 w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-semibold text-base">Manage Sections</h3>
+        <button id="btn-close-sections" type="button" class="p-1.5 rounded-lg subtle muted" aria-label="Close">✕</button>
+      </div>
+      <form id="form-add-section" class="flex items-center gap-2">
+        <input id="input-new-section" type="text" maxlength="32" placeholder="New section (e.g. Reading)"
+          autocomplete="off" class="flex-1 min-w-0 px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)" />
+        <button id="btn-add-section" type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white shrink-0" style="background-color: var(--accent)">Add</button>
+      </form>
+      <div id="sections-status-msg" class="hidden text-[11px]" style="color: #ef4444;"></div>
+      <div id="sections-manage-list" class="flex flex-col gap-2"></div>
+      <label class="flex items-center justify-between gap-2 pt-2 border-t bdr text-xs cursor-pointer select-none">
+        <span>Show "All" tab</span>
+        <input id="toggle-show-all-tab" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
+      </label>
+      <p class="text-[11px] muted leading-snug">
+        The first section opens on launch. Swipe the library grid left or right to switch sections. Deleting a section keeps all its novels safe.
+      </p>
+    </div>
+  </div>
+
+  <!-- In-Page Modal: Move Novel to Section -->
+  <div id="modal-move-section-wrap" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
+    style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
+    <div id="modal-move-section-backdrop" class="drawer-backdrop fixed inset-0"></div>
+    <div class="move-section-card surface relative z-10 w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="font-semibold text-base">Move to Section</h3>
+          <div id="move-section-book-title" class="text-[11px] muted truncate"></div>
+        </div>
+        <button id="btn-close-move-section" type="button" class="p-1.5 rounded-lg subtle muted shrink-0" aria-label="Close">✕</button>
+      </div>
+      <div id="move-section-list" class="flex flex-col gap-1.5"></div>
+      <button id="btn-move-open-manage" type="button" class="settings-secondary-link">
+        <span>+ Create or Manage Sections</span>
+        <span aria-hidden="true" style="color: var(--accent)">→</span>
+      </button>
+    </div>
+  </div>
+
   <!-- In-Page Confirm Modal (replaces window.confirm) -->
   <div id="modal-confirm-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
     <div id="modal-confirm-backdrop" class="drawer-backdrop fixed inset-0"></div>
@@ -937,14 +1373,22 @@
             class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500" style="color: var(--text-main)" />
         </label>
       </div>
-      <label class="flex flex-col gap-1 text-xs font-medium muted">
-        <span>Status</span>
-        <select id="select-rename-status" class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none" style="color: var(--text-main)">
-          <option value="Ongoing">Ongoing</option>
-          <option value="Completed">Completed</option>
-          <option value="Hiatus">Hiatus</option>
-        </select>
-      </label>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="flex flex-col gap-1 text-xs font-medium muted">
+          <span>Status</span>
+          <select id="select-rename-status" class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none" style="color: var(--text-main)">
+            <option value="Ongoing">Ongoing</option>
+            <option value="Completed">Completed</option>
+            <option value="Hiatus">Hiatus</option>
+          </select>
+        </label>
+        <label id="wrap-rename-section" class="flex flex-col gap-1 text-xs font-medium muted">
+          <span>Section</span>
+          <select id="select-rename-section" class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none" style="color: var(--text-main)">
+            <option value="">None (All)</option>
+          </select>
+        </label>
+      </div>
       <label class="flex flex-col gap-1 text-xs font-medium muted">
         <span>Description / Synopsis</span>
         <textarea id="input-rename-description" rows="5" placeholder="Add a short synopsis or notes about this novel..."
@@ -1070,12 +1514,35 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.2.0';
+      const APP_VERSION = '1.3.0';
       // Keep legacy storage keys so existing IndexedDB libraries and preferences stay intact
       const DB_NAME = 'NovelLiveDB_v1';
       const STORE_BOOKS = 'books';
       const PREFS_KEY = 'novellive_prefs_v1';
       const GLOBAL_RULES_KEY = 'nreader_global_rules_v1';
+      const SECTIONS_KEY = 'nreader_sections_v1';
+      const ALL_SECTION_ID = '__all__';
+
+      function normalizeSectionsList(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        const seen = new Set();
+        const cleaned = [];
+        for (let i = 0; i < rawList.length; i++) {
+          const item = rawList[i];
+          if (!item || typeof item !== 'object') continue;
+          const id = typeof item.id === 'string' ? item.id.trim() : '';
+          const name = typeof item.name === 'string' ? item.name.trim().slice(0, 32) : '';
+          if (!id || !name || id === ALL_SECTION_ID || seen.has(id)) continue;
+          seen.add(id);
+          cleaned.push({
+            id,
+            name,
+            order: Number.isFinite(Number(item.order)) ? Number(item.order) : i
+          });
+        }
+        cleaned.sort((a, b) => a.order - b.order);
+        return cleaned.map((s, idx) => ({ id: s.id, name: s.name, order: idx }));
+      }
 
       const Storage = {
         db: null,
@@ -1188,6 +1655,38 @@
         saveGlobalRules(rules) {
           try {
             localStorage.setItem(GLOBAL_RULES_KEY, JSON.stringify(Array.isArray(rules) ? rules : []));
+          } catch {
+            // Ignore in restricted environments
+          }
+        },
+
+        loadSectionsConfig() {
+          try {
+            const raw = localStorage.getItem(SECTIONS_KEY);
+            if (!raw) return { sections: [], showAllTab: true };
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              return { sections: normalizeSectionsList(parsed), showAllTab: true };
+            }
+            if (!parsed || typeof parsed !== 'object') {
+              return { sections: [], showAllTab: true };
+            }
+            return {
+              sections: normalizeSectionsList(parsed.sections),
+              showAllTab: parsed.showAllTab !== false
+            };
+          } catch {
+            return { sections: [], showAllTab: true };
+          }
+        },
+
+        saveSectionsConfig(cfg) {
+          try {
+            const safe = {
+              sections: normalizeSectionsList(cfg && cfg.sections),
+              showAllTab: !(cfg && cfg.showAllTab === false)
+            };
+            localStorage.setItem(SECTIONS_KEY, JSON.stringify(safe));
           } catch {
             // Ignore in restricted environments
           }
@@ -2128,11 +2627,19 @@ ${spineItems.join('\n')}
         prefs: Storage.loadPrefs(),
         globalRules: Storage.loadGlobalRules(),
         globalRulesVersion: 1,
+        sections: [],
+        showAllTab: true,
+        activeSectionId: ALL_SECTION_ID,
+        editingSectionId: null,
+        moveSectionBookId: null,
+        lastSectionSwipeAt: 0,
         editingParagraphIdx: null,
         selectedWord: '',
         confirmCallback: null,
         toastTimer: null,
         activeView: 'library',
+        settingsTab: 'display',
+        customBgPanelOpen: false,
         detailBookId: null,
         detailTab: 'info',
         menuBookId: null,
@@ -2194,7 +2701,25 @@ ${spineItems.join('\n')}
         libraryViewDropzone: document.getElementById('library-view-dropzone'),
         librarySearchInput: document.getElementById('library-search-input'),
         librarySortSelect: document.getElementById('library-sort-select'),
+        librarySectionsBar: document.getElementById('library-sections-bar'),
+        librarySectionTabs: document.getElementById('library-section-tabs'),
+        btnManageSections: document.getElementById('btn-manage-sections'),
+        libraryViewGridWrap: document.getElementById('library-view-grid-wrap'),
         libraryViewGrid: document.getElementById('library-view-grid'),
+        modalSectionsWrap: document.getElementById('modal-sections-wrap'),
+        modalSectionsBackdrop: document.getElementById('modal-sections-backdrop'),
+        btnCloseSections: document.getElementById('btn-close-sections'),
+        formAddSection: document.getElementById('form-add-section'),
+        inputNewSection: document.getElementById('input-new-section'),
+        sectionsStatusMsg: document.getElementById('sections-status-msg'),
+        sectionsManageList: document.getElementById('sections-manage-list'),
+        toggleShowAllTab: document.getElementById('toggle-show-all-tab'),
+        modalMoveSectionWrap: document.getElementById('modal-move-section-wrap'),
+        modalMoveSectionBackdrop: document.getElementById('modal-move-section-backdrop'),
+        btnCloseMoveSection: document.getElementById('btn-close-move-section'),
+        moveSectionBookTitle: document.getElementById('move-section-book-title'),
+        moveSectionList: document.getElementById('move-section-list'),
+        btnMoveOpenManage: document.getElementById('btn-move-open-manage'),
         modalRenameWrap: document.getElementById('modal-rename-wrap'),
         modalRenameBackdrop: document.getElementById('modal-rename-backdrop'),
         formRenameBook: document.getElementById('form-rename-book'),
@@ -2203,6 +2728,8 @@ ${spineItems.join('\n')}
         inputRenameAuthor: document.getElementById('input-rename-author'),
         inputRenameGenre: document.getElementById('input-rename-genre'),
         selectRenameStatus: document.getElementById('select-rename-status'),
+        wrapRenameSection: document.getElementById('wrap-rename-section'),
+        selectRenameSection: document.getElementById('select-rename-section'),
         inputRenameDescription: document.getElementById('input-rename-description'),
         btnCloseRename: document.getElementById('btn-close-rename'),
         btnCancelRename: document.getElementById('btn-cancel-rename'),
@@ -2304,7 +2831,15 @@ ${spineItems.join('\n')}
         modalTypoWrap: document.getElementById('modal-typo-wrap'),
         modalTypoBackdrop: document.getElementById('modal-typo-backdrop'),
         modalTypoTitle: document.getElementById('modal-typo-title'),
+        settingsTabs: document.getElementById('settings-tabs'),
+        tabSettingsDisplay: document.getElementById('tab-settings-display'),
+        tabSettingsEditing: document.getElementById('tab-settings-editing'),
+        settingsBackupSection: document.getElementById('settings-backup-section'),
+        settingsAppearanceSection: document.getElementById('settings-appearance-section'),
         settingsEditNovelSection: document.getElementById('settings-edit-novel-section'),
+        btnCustomBgToggle: document.getElementById('btn-custom-bg-toggle'),
+        customBgChipDot: document.getElementById('custom-bg-chip-dot'),
+        customBgPanel: document.getElementById('custom-bg-panel'),
         btnTypo: document.getElementById('btn-typo'),
         appFooterVersion: document.getElementById('app-footer-version'),
         settingsVersionLabel: document.getElementById('settings-version-label'),
@@ -2326,6 +2861,8 @@ ${spineItems.join('\n')}
         btnFontInc: document.getElementById('btn-font-inc'),
         sliderLineHeight: document.getElementById('slider-line-height'),
         labelLineHeight: document.getElementById('label-line-height'),
+        btnLhDec: document.getElementById('btn-lh-dec'),
+        btnLhInc: document.getElementById('btn-lh-inc'),
         editModeBanner: document.getElementById('edit-mode-banner'),
         btnExitEditMode: document.getElementById('btn-exit-edit-mode'),
         btnSettingsAddWord: document.getElementById('btn-settings-add-word'),
@@ -2464,9 +3001,18 @@ ${spineItems.join('\n')}
         const hasCustomBg = Boolean(p.customBg);
         document.querySelectorAll('.theme-choice-btn').forEach((btn) => {
           const active = !hasCustomBg && btn.getAttribute('data-theme-choice') === p.theme;
-          btn.style.outline = active ? '2px solid var(--accent)' : 'none';
-          btn.style.outlineOffset = '2px';
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.style.outline = '';
+          btn.style.outlineOffset = '';
         });
+        if (el.btnCustomBgToggle) {
+          el.btnCustomBgToggle.classList.toggle('active', hasCustomBg);
+          el.btnCustomBgToggle.setAttribute('aria-pressed', hasCustomBg ? 'true' : 'false');
+        }
+        if (el.customBgChipDot) {
+          el.customBgChipDot.style.background = hasCustomBg ? p.customBg : '';
+        }
         el.inputCustomBg.style.borderColor = hasCustomBg ? 'var(--accent)' : 'var(--border-color)';
         el.customBgSwatch.style.outline = hasCustomBg ? '2px solid var(--accent)' : 'none';
         el.customBgSwatch.style.outlineOffset = '1px';
@@ -3747,6 +4293,10 @@ ${spineItems.join('\n')}
             onClick: () => openCoverModal(book)
           },
           {
+            label: 'Move to Section…',
+            onClick: () => openMoveSectionModal(book)
+          },
+          {
             label: 'Edit Info',
             onClick: () => openRenameModal(book)
           }
@@ -4016,6 +4566,385 @@ ${spineItems.join('\n')}
         el.btnOpenLibraryView.style.backgroundColor = isLib ? 'var(--accent-soft)' : 'var(--bg-surface)';
       }
 
+      function saveSectionsState() {
+        State.sections = normalizeSectionsList(State.sections);
+        Storage.saveSectionsConfig({ sections: State.sections, showAllTab: State.showAllTab });
+      }
+
+      function getValidSectionIdSet() {
+        return new Set(State.sections.map((s) => s.id));
+      }
+
+      function getEffectiveSectionTabs() {
+        const validIds = getValidSectionIdSet();
+        const counts = new Map();
+        let hasUnassigned = false;
+        for (const b of State.books) {
+          const sid = (typeof b.sectionId === 'string' && b.sectionId) ? b.sectionId : null;
+          if (sid && validIds.has(sid)) {
+            counts.set(sid, (counts.get(sid) || 0) + 1);
+          } else {
+            hasUnassigned = true;
+          }
+        }
+        const tabs = State.sections.map((s) => ({
+          id: s.id,
+          name: s.name,
+          count: counts.get(s.id) || 0,
+          isAll: false
+        }));
+        if (State.showAllTab || State.sections.length === 0 || hasUnassigned) {
+          tabs.push({
+            id: ALL_SECTION_ID,
+            name: 'All',
+            count: State.books.length,
+            isAll: true
+          });
+        }
+        return tabs;
+      }
+
+      function ensureValidActiveSection(preferFirst = false) {
+        const tabs = getEffectiveSectionTabs();
+        if (preferFirst) {
+          State.activeSectionId = State.sections.length > 0 ? State.sections[0].id : ALL_SECTION_ID;
+        }
+        if (!tabs.some((t) => t.id === State.activeSectionId)) {
+          State.activeSectionId = tabs.length ? tabs[0].id : ALL_SECTION_ID;
+        }
+        return tabs;
+      }
+
+      function setActiveSection(sectionId, animDir = 0) {
+        if (sectionId === State.activeSectionId) return;
+        hideCardMenu();
+        State.activeSectionId = sectionId;
+        renderLibraryView();
+        const activeBtn = el.librarySectionTabs.querySelector('.lib-section-tab.active');
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+          activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+        }
+        if (animDir !== 0 && el.libraryViewGrid) {
+          const cls = animDir > 0 ? 'section-slide-left' : 'section-slide-right';
+          el.libraryViewGrid.classList.remove('section-slide-left', 'section-slide-right');
+          void el.libraryViewGrid.offsetWidth;
+          el.libraryViewGrid.classList.add(cls);
+        }
+      }
+
+      function stepActiveSection(delta) {
+        const tabs = ensureValidActiveSection(false);
+        if (tabs.length < 2) return;
+        const idx = tabs.findIndex((t) => t.id === State.activeSectionId);
+        if (idx < 0) return;
+        const nextIdx = Math.max(0, Math.min(tabs.length - 1, idx + delta));
+        if (nextIdx === idx) return;
+        setActiveSection(tabs[nextIdx].id, delta);
+      }
+
+      function setSectionsStatus(msg) {
+        if (!el.sectionsStatusMsg) return;
+        if (!msg) {
+          el.sectionsStatusMsg.classList.add('hidden');
+          el.sectionsStatusMsg.textContent = '';
+          return;
+        }
+        el.sectionsStatusMsg.textContent = msg;
+        el.sectionsStatusMsg.classList.remove('hidden');
+      }
+
+      function renderSectionTabs() {
+        if (!el.librarySectionTabs) return;
+        const tabs = ensureValidActiveSection(false);
+        el.librarySectionTabs.innerHTML = '';
+
+        for (const t of tabs) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('role', 'tab');
+          const active = t.id === State.activeSectionId;
+          btn.className = 'lib-section-tab' + (active ? ' active' : '');
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          btn.setAttribute('data-section-id', t.id);
+
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = t.name;
+          const countSpan = document.createElement('span');
+          countSpan.className = 'lib-section-count';
+          countSpan.textContent = String(t.count);
+          btn.append(labelSpan, countSpan);
+
+          let lpTimer = null;
+          let lpTriggered = false;
+          const clearLp = () => {
+            if (lpTimer) {
+              clearTimeout(lpTimer);
+              lpTimer = null;
+            }
+          };
+          btn.addEventListener('touchstart', () => {
+            lpTriggered = false;
+            clearLp();
+            lpTimer = setTimeout(() => {
+              lpTriggered = true;
+              openSectionsModal();
+            }, 520);
+          }, { passive: true });
+          btn.addEventListener('touchmove', clearLp, { passive: true });
+          btn.addEventListener('touchend', clearLp, { passive: true });
+          btn.addEventListener('touchcancel', clearLp, { passive: true });
+
+          btn.addEventListener('click', () => {
+            if (lpTriggered) {
+              lpTriggered = false;
+              return;
+            }
+            const curIdx = tabs.findIndex((x) => x.id === State.activeSectionId);
+            const targetIdx = tabs.findIndex((x) => x.id === t.id);
+            const dir = targetIdx > curIdx ? 1 : (targetIdx < curIdx ? -1 : 0);
+            setActiveSection(t.id, dir);
+          });
+          el.librarySectionTabs.appendChild(btn);
+        }
+
+        if (el.btnManageSections) {
+          const hasSections = State.sections.length > 0;
+          el.btnManageSections.title = hasSections ? 'Manage Sections' : 'Create Section';
+          el.btnManageSections.setAttribute('aria-label', hasSections ? 'Manage Sections' : 'Create Section');
+          el.btnManageSections.innerHTML = hasSections
+            ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>'
+            : '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>';
+        }
+      }
+
+      function renderSectionsManageList() {
+        if (!el.sectionsManageList) return;
+        el.toggleShowAllTab.checked = State.showAllTab !== false;
+        el.sectionsManageList.innerHTML = '';
+
+        if (!State.sections.length) {
+          const empty = document.createElement('div');
+          empty.className = 'text-xs muted text-center py-4 px-3 rounded-xl subtle border bdr';
+          empty.textContent = 'No custom sections yet. Add one above (e.g. Reading, Favorites, Completed).';
+          el.sectionsManageList.appendChild(empty);
+          return;
+        }
+
+        State.sections.forEach((sec, idx) => {
+          const count = State.books.filter((b) => b.sectionId === sec.id).length;
+          const row = document.createElement('div');
+          row.className = 'section-manage-row';
+
+          if (State.editingSectionId === sec.id) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 32;
+            input.value = sec.name;
+            input.className = 'flex-1 min-w-0 px-2.5 py-1 rounded-lg border bdr surface text-sm outline-none focus:ring-2 focus:ring-amber-500';
+            input.style.color = 'var(--text-main)';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-white shrink-0';
+            saveBtn.style.backgroundColor = 'var(--accent)';
+            saveBtn.textContent = 'Save';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'px-2 py-1 rounded-lg border bdr surface text-xs muted shrink-0';
+            cancelBtn.textContent = 'Cancel';
+
+            const commitRename = () => {
+              const nextName = input.value.trim().slice(0, 32);
+              if (!nextName) {
+                setSectionsStatus('Section name cannot be empty.');
+                return;
+              }
+              const dup = State.sections.some((x) => x.id !== sec.id && x.name.toLowerCase() === nextName.toLowerCase());
+              if (dup) {
+                setSectionsStatus(`"${nextName}" already exists.`);
+                return;
+              }
+              sec.name = nextName;
+              State.editingSectionId = null;
+              setSectionsStatus('');
+              saveSectionsState();
+              renderSectionsManageList();
+              renderLibraryView();
+            };
+
+            saveBtn.addEventListener('click', commitRename);
+            cancelBtn.addEventListener('click', () => {
+              State.editingSectionId = null;
+              setSectionsStatus('');
+              renderSectionsManageList();
+            });
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
+              else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); State.editingSectionId = null; setSectionsStatus(''); renderSectionsManageList(); }
+            });
+
+            row.append(input, saveBtn, cancelBtn);
+            setTimeout(() => { input.focus(); input.select(); }, 30);
+          } else {
+            const nameWrap = document.createElement('div');
+            nameWrap.className = 'flex-1 min-w-0 flex items-center gap-1.5';
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'text-sm font-medium truncate';
+            nameSpan.textContent = sec.name;
+            const countSpan = document.createElement('span');
+            countSpan.className = 'text-[11px] muted shrink-0';
+            countSpan.textContent = `(${count})`;
+            nameWrap.append(nameSpan, countSpan);
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'section-icon-btn';
+            upBtn.disabled = idx === 0;
+            upBtn.title = 'Move up';
+            upBtn.setAttribute('aria-label', `Move ${sec.name} up`);
+            upBtn.textContent = '↑';
+            upBtn.addEventListener('click', () => {
+              if (idx <= 0) return;
+              const tmp = State.sections[idx - 1];
+              State.sections[idx - 1] = sec;
+              State.sections[idx] = tmp;
+              State.sections.forEach((s, i) => { s.order = i; });
+              saveSectionsState();
+              renderSectionsManageList();
+              renderLibraryView();
+            });
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'section-icon-btn';
+            downBtn.disabled = idx === State.sections.length - 1;
+            downBtn.title = 'Move down';
+            downBtn.setAttribute('aria-label', `Move ${sec.name} down`);
+            downBtn.textContent = '↓';
+            downBtn.addEventListener('click', () => {
+              if (idx >= State.sections.length - 1) return;
+              const tmp = State.sections[idx + 1];
+              State.sections[idx + 1] = sec;
+              State.sections[idx] = tmp;
+              State.sections.forEach((s, i) => { s.order = i; });
+              saveSectionsState();
+              renderSectionsManageList();
+              renderLibraryView();
+            });
+
+            const renameBtn = document.createElement('button');
+            renameBtn.type = 'button';
+            renameBtn.className = 'section-icon-btn';
+            renameBtn.title = 'Rename';
+            renameBtn.setAttribute('aria-label', `Rename ${sec.name}`);
+            renameBtn.textContent = '✎';
+            renameBtn.addEventListener('click', () => {
+              State.editingSectionId = sec.id;
+              setSectionsStatus('');
+              renderSectionsManageList();
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'section-icon-btn danger';
+            delBtn.title = 'Delete section';
+            delBtn.setAttribute('aria-label', `Delete ${sec.name}`);
+            delBtn.textContent = '✕';
+            delBtn.addEventListener('click', () => {
+              const affected = State.books.filter((b) => b.sectionId === sec.id);
+              const msg = affected.length
+                ? `Delete section "${sec.name}"? ${affected.length} ${affected.length === 1 ? 'novel' : 'novels'} will be kept safe and moved to All (unfiled).`
+                : `Delete empty section "${sec.name}"?`;
+              askConfirm(msg, async () => {
+                State.sections = State.sections.filter((x) => x.id !== sec.id);
+                State.sections.forEach((s, i) => { s.order = i; });
+                for (const b of affected) {
+                  b.sectionId = null;
+                  await Storage.saveBook(b);
+                }
+                if (State.editingSectionId === sec.id) State.editingSectionId = null;
+                saveSectionsState();
+                ensureValidActiveSection(false);
+                renderSectionsManageList();
+                renderLibraryView();
+                showToast(affected.length
+                  ? `Deleted "${sec.name}" — moved ${affected.length} ${affected.length === 1 ? 'novel' : 'novels'} to All`
+                  : `Deleted "${sec.name}"`);
+              });
+            });
+
+            row.append(nameWrap, upBtn, downBtn, renameBtn, delBtn);
+          }
+
+          el.sectionsManageList.appendChild(row);
+        });
+      }
+
+      function openSectionsModal() {
+        hideCardMenu();
+        State.editingSectionId = null;
+        setSectionsStatus('');
+        el.inputNewSection.value = '';
+        renderSectionsManageList();
+        el.modalSectionsWrap.classList.remove('hidden');
+        syncOverlayScrollLock();
+      }
+
+      function closeSectionsModal() {
+        State.editingSectionId = null;
+        setSectionsStatus('');
+        el.modalSectionsWrap.classList.add('hidden');
+        syncOverlayScrollLock();
+      }
+
+      function openMoveSectionModal(book) {
+        if (!book) return;
+        State.moveSectionBookId = book.id;
+        el.moveSectionBookTitle.textContent = book.title || '';
+        el.moveSectionList.innerHTML = '';
+
+        const validIds = getValidSectionIdSet();
+        const curSid = (typeof book.sectionId === 'string' && validIds.has(book.sectionId)) ? book.sectionId : null;
+
+        const choices = [{ id: null, name: 'None (All / Unfiled)' }].concat(
+          State.sections.map((s) => ({ id: s.id, name: s.name }))
+        );
+
+        for (const ch of choices) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isCurrent = ch.id === curSid;
+          btn.className = 'move-section-option' + (isCurrent ? ' active' : '');
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'truncate';
+          nameSpan.textContent = ch.name;
+          const checkSpan = document.createElement('span');
+          checkSpan.className = 'text-xs shrink-0';
+          checkSpan.textContent = isCurrent ? '✓' : '';
+          btn.append(nameSpan, checkSpan);
+
+          btn.addEventListener('click', async () => {
+            book.sectionId = ch.id;
+            await Storage.saveBook(book);
+            closeMoveSectionModal();
+            ensureValidActiveSection(false);
+            renderLibraryView();
+            showToast(ch.id ? `Moved to "${ch.name}"` : 'Moved to All (Unfiled)');
+          });
+          el.moveSectionList.appendChild(btn);
+        }
+
+        el.modalMoveSectionWrap.classList.remove('hidden');
+        syncOverlayScrollLock();
+      }
+
+      function closeMoveSectionModal() {
+        State.moveSectionBookId = null;
+        el.modalMoveSectionWrap.classList.add('hidden');
+        syncOverlayScrollLock();
+      }
+
       function openRenameModal(book) {
         if (!book) return;
         el.renameBookId.value = book.id;
@@ -4024,6 +4953,22 @@ ${spineItems.join('\n')}
         el.inputRenameGenre.value = book.genre || '';
         el.selectRenameStatus.value = ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing';
         el.inputRenameDescription.value = book.description || '';
+        if (el.wrapRenameSection && el.selectRenameSection) {
+          el.selectRenameSection.innerHTML = '';
+          const noneOpt = document.createElement('option');
+          noneOpt.value = '';
+          noneOpt.textContent = 'None (All)';
+          el.selectRenameSection.appendChild(noneOpt);
+          for (const sec of State.sections) {
+            const opt = document.createElement('option');
+            opt.value = sec.id;
+            opt.textContent = sec.name;
+            el.selectRenameSection.appendChild(opt);
+          }
+          const validIds = getValidSectionIdSet();
+          el.selectRenameSection.value = (book.sectionId && validIds.has(book.sectionId)) ? book.sectionId : '';
+          el.wrapRenameSection.classList.toggle('hidden', State.sections.length === 0);
+        }
         el.modalRenameWrap.classList.remove('hidden');
         setTimeout(() => el.inputRenameTitle.focus(), 40);
       }
@@ -4035,6 +4980,12 @@ ${spineItems.join('\n')}
       function getFilteredSortedBooks() {
         const q = (State.libraryQuery || '').trim().toLowerCase();
         let list = State.books.slice();
+        if (State.activeSectionId && State.activeSectionId !== ALL_SECTION_ID) {
+          const validIds = getValidSectionIdSet();
+          if (validIds.has(State.activeSectionId)) {
+            list = list.filter((b) => b.sectionId === State.activeSectionId);
+          }
+        }
         if (q) {
           list = list.filter((b) =>
             (b.title || '').toLowerCase().includes(q) ||
@@ -4070,13 +5021,30 @@ ${spineItems.join('\n')}
           el.btnBackToReader.classList.add('hidden');
         }
 
+        renderSectionTabs();
         el.libraryViewGrid.innerHTML = '';
 
         const list = getFilteredSortedBooks();
         if (!list.length) {
           const empty = document.createElement('div');
           empty.className = 'col-span-full text-center py-12 px-4 rounded-2xl surface border bdr text-sm muted';
-          empty.textContent = State.libraryQuery ? 'No novels match your search.' : 'Your library is empty. Tap + Import to add an .EPUB or .TXT novel.';
+          const activeSec = State.sections.find((s) => s.id === State.activeSectionId);
+          if (State.libraryQuery) {
+            empty.textContent = activeSec
+              ? `No novels match your search in "${activeSec.name}".`
+              : 'No novels match your search.';
+          } else if (activeSec) {
+            const titleLine = document.createElement('div');
+            titleLine.className = 'font-medium';
+            titleLine.style.color = 'var(--text-main)';
+            titleLine.textContent = `No novels in "${activeSec.name}" yet`;
+            const hintLine = document.createElement('div');
+            hintLine.className = 'text-xs muted mt-1';
+            hintLine.textContent = 'Tap ⋮ on any cover to move one here, or import a file while on this tab.';
+            empty.append(titleLine, hintLine);
+          } else {
+            empty.textContent = 'Your library is empty. Tap + Import to add an .EPUB or .TXT novel.';
+          }
           el.libraryViewGrid.appendChild(empty);
           return;
         }
@@ -4155,14 +5123,20 @@ ${spineItems.join('\n')}
           strip.append(progTxt, menuBtn);
           coverWrap.appendChild(strip);
 
-          coverWrap.addEventListener('click', () => openDetailView(b.id, 'info'));
+          coverWrap.addEventListener('click', () => {
+            if (Date.now() - State.lastSectionSwipeAt < 280) return;
+            openDetailView(b.id, 'info');
+          });
 
           // 2-line title below cover
           const titleEl = document.createElement('button');
           titleEl.type = 'button';
           titleEl.className = 'text-left text-[12px] sm:text-[13px] font-medium leading-snug line-clamp-2 hover:opacity-80';
           titleEl.textContent = b.title;
-          titleEl.addEventListener('click', () => openDetailView(b.id, 'info'));
+          titleEl.addEventListener('click', () => {
+            if (Date.now() - State.lastSectionSwipeAt < 280) return;
+            openDetailView(b.id, 'info');
+          });
 
           tile.append(coverWrap, titleEl);
           el.libraryViewGrid.appendChild(tile);
@@ -4517,6 +5491,10 @@ ${spineItems.join('\n')}
               }
             }
 
+            const activeCustomSec = (stayInLibrary && State.activeSectionId && State.activeSectionId !== ALL_SECTION_ID)
+              ? State.sections.find((s) => s.id === State.activeSectionId)
+              : null;
+            newBook.sectionId = activeCustomSec ? activeCustomSec.id : null;
             newBook.lastOpenedAt = Date.now();
             await Storage.saveBook(newBook);
             State.books.unshift(newBook);
@@ -4531,16 +5509,19 @@ ${spineItems.join('\n')}
         el.libraryViewImportInput.value = '';
 
         if (lastAdded) {
+          const addedSec = lastAdded.sectionId ? State.sections.find((s) => s.id === lastAdded.sectionId) : null;
           if (stayInLibrary && addedCount > 1) {
             renderLibraryList();
             renderLibraryView();
-            showToast(`Added ${addedCount} novels to your library`);
+            showToast(addedSec ? `Added ${addedCount} novels to "${addedSec.name}"` : `Added ${addedCount} novels to your library`);
           } else {
             selectBook(lastAdded.id);
             closeChaptersDrawer();
             if (stayInLibrary) {
               renderLibraryView();
-              showToast(`Added "${lastAdded.title}" (${lastAdded.chapters.length} ch)`);
+              showToast(addedSec
+                ? `Imported "${lastAdded.title}" into "${addedSec.name}"`
+                : `Added "${lastAdded.title}" (${lastAdded.chapters.length} ch)`);
             } else {
               setView('reader');
               showToast(`Loaded "${lastAdded.title}" (${lastAdded.chapters.length} chapters)`);
@@ -4584,6 +5565,8 @@ ${spineItems.join('\n')}
         'modal-update-wrap',
         'modal-copy-rules-wrap',
         'modal-restore-wrap',
+        'modal-sections-wrap',
+        'modal-move-section-wrap',
         'drawer-chapters-wrap',
         'drawer-rules-wrap'
       ];
@@ -4607,21 +5590,55 @@ ${spineItems.join('\n')}
         bd.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
       });
 
-      function openSettingsModal() {
+      function syncSettingsLayout() {
         const inReader = State.activeView === 'reader';
-        el.settingsEditNovelSection.classList.toggle('hidden', !inReader);
-        el.modalTypoTitle.textContent = inReader ? 'Settings & Edit Tools' : 'Settings';
-        el.modalTypoWrap.classList.remove('preview-transparent');
+        el.modalTypoTitle.textContent = 'Settings';
+        el.settingsTabs.classList.toggle('hidden', !inReader);
+        el.settingsBackupSection.classList.toggle('hidden', inReader);
+
+        if (inReader) {
+          const showEditing = State.settingsTab === 'editing';
+          el.settingsAppearanceSection.classList.toggle('hidden', showEditing);
+          el.settingsEditNovelSection.classList.toggle('hidden', !showEditing);
+          el.tabSettingsDisplay.classList.toggle('active', !showEditing);
+          el.tabSettingsDisplay.setAttribute('aria-selected', showEditing ? 'false' : 'true');
+          el.tabSettingsEditing.classList.toggle('active', showEditing);
+          el.tabSettingsEditing.setAttribute('aria-selected', showEditing ? 'true' : 'false');
+          if (showEditing) setTypoTransparentPreview(false);
+        } else {
+          el.settingsAppearanceSection.classList.remove('hidden');
+          el.settingsEditNovelSection.classList.add('hidden');
+          setTypoTransparentPreview(false);
+        }
+
+        el.customBgPanel.classList.toggle('hidden', !State.customBgPanelOpen);
+        el.btnCustomBgToggle.setAttribute('aria-expanded', State.customBgPanelOpen ? 'true' : 'false');
+      }
+
+      function setSettingsTab(tab) {
+        State.settingsTab = tab === 'editing' ? 'editing' : 'display';
+        syncSettingsLayout();
+      }
+
+      function openSettingsModal() {
+        State.settingsTab = 'display';
+        State.customBgPanelOpen = false;
+        syncSettingsLayout();
+        setTypoTransparentPreview(false);
+        const card = el.modalTypoWrap.querySelector('.typo-card');
+        if (card) card.scrollTop = 0;
         el.modalTypoWrap.classList.remove('hidden');
         syncOverlayScrollLock();
       }
 
       function closeSettingsModal() {
-        el.modalTypoWrap.classList.remove('preview-transparent');
+        setTypoTransparentPreview(false);
         el.modalTypoWrap.classList.add('hidden');
         syncOverlayScrollLock();
       }
 
+      el.tabSettingsDisplay.addEventListener('click', () => setSettingsTab('display'));
+      el.tabSettingsEditing.addEventListener('click', () => setSettingsTab('editing'));
       el.btnTypo.addEventListener('click', openSettingsModal);
       el.btnCloseTypo.addEventListener('click', closeSettingsModal);
       el.modalTypoBackdrop.addEventListener('click', closeSettingsModal);
@@ -4944,9 +5961,21 @@ ${spineItems.join('\n')}
         btn.addEventListener('click', () => {
           State.prefs.theme = btn.getAttribute('data-theme-choice');
           State.prefs.customBg = '';
+          State.customBgPanelOpen = false;
+          el.customBgPanel.classList.add('hidden');
+          el.btnCustomBgToggle.setAttribute('aria-expanded', 'false');
           Storage.savePrefs(State.prefs);
           applyTypographyPrefs();
         });
+      });
+
+      el.btnCustomBgToggle.addEventListener('click', () => {
+        State.customBgPanelOpen = !State.customBgPanelOpen;
+        el.customBgPanel.classList.toggle('hidden', !State.customBgPanelOpen);
+        el.btnCustomBgToggle.setAttribute('aria-expanded', State.customBgPanelOpen ? 'true' : 'false');
+        if (State.customBgPanelOpen) {
+          el.inputCustomBg.focus();
+        }
       });
 
       function applyCustomBgFromInput() {
@@ -5008,10 +6037,22 @@ ${spineItems.join('\n')}
       el.sliderLineHeight.addEventListener('pointerup', () => setTypoTransparentPreview(false));
       el.sliderLineHeight.addEventListener('change', () => setTypoTransparentPreview(false));
       el.sliderLineHeight.addEventListener('input', () => {
-        State.prefs.lineHeight = Number(el.sliderLineHeight.value);
+        State.prefs.lineHeight = Number(Number(el.sliderLineHeight.value).toFixed(2));
         Storage.savePrefs(State.prefs);
         applyTypographyPrefs();
         setTypoTransparentPreview(true, 900);
+      });
+      el.btnLhDec.addEventListener('click', () => {
+        State.prefs.lineHeight = Number(Math.max(1.3, Number(State.prefs.lineHeight) - 0.05).toFixed(2));
+        Storage.savePrefs(State.prefs);
+        applyTypographyPrefs();
+        setTypoTransparentPreview(true, 950);
+      });
+      el.btnLhInc.addEventListener('click', () => {
+        State.prefs.lineHeight = Number(Math.min(2.3, Number(State.prefs.lineHeight) + 0.05).toFixed(2));
+        Storage.savePrefs(State.prefs);
+        applyTypographyPrefs();
+        setTypoTransparentPreview(true, 950);
       });
 
       // Library View, Detail View & Edit Info Modal listeners
@@ -5077,6 +6118,85 @@ ${spineItems.join('\n')}
         renderLibraryView();
       });
 
+      // Library Sections management & Move to Section events
+      el.btnManageSections.addEventListener('click', openSectionsModal);
+      el.btnCloseSections.addEventListener('click', closeSectionsModal);
+      el.modalSectionsBackdrop.addEventListener('click', closeSectionsModal);
+      el.formAddSection.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = el.inputNewSection.value.trim().slice(0, 32);
+        if (!name) {
+          setSectionsStatus('Enter a section name.');
+          return;
+        }
+        const dup = State.sections.some((s) => s.name.toLowerCase() === name.toLowerCase());
+        if (dup) {
+          setSectionsStatus(`"${name}" already exists.`);
+          return;
+        }
+        const newSec = {
+          id: 'sec-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          name,
+          order: State.sections.length
+        };
+        State.sections.push(newSec);
+        el.inputNewSection.value = '';
+        setSectionsStatus('');
+        saveSectionsState();
+        ensureValidActiveSection(false);
+        renderSectionsManageList();
+        renderLibraryView();
+      });
+      el.toggleShowAllTab.addEventListener('change', () => {
+        State.showAllTab = el.toggleShowAllTab.checked;
+        saveSectionsState();
+        ensureValidActiveSection(false);
+        renderLibraryView();
+      });
+
+      el.btnCloseMoveSection.addEventListener('click', closeMoveSectionModal);
+      el.modalMoveSectionBackdrop.addEventListener('click', closeMoveSectionModal);
+      el.btnMoveOpenManage.addEventListener('click', () => {
+        closeMoveSectionModal();
+        openSectionsModal();
+      });
+
+      // Safe horizontal swipe between library sections (iOS/Android edge dead-zone + vertical scroll lock)
+      let libSwipeStartX = 0;
+      let libSwipeStartY = 0;
+      let libSwipeTracking = false;
+      el.libraryViewGridWrap.addEventListener('touchstart', (e) => {
+        libSwipeTracking = false;
+        if (State.activeView !== 'library') return;
+        if (!e.touches || e.touches.length !== 1) return;
+        if (document.body.classList.contains('modal-open')) return;
+        if (!el.libraryCardMenu.classList.contains('hidden')) return;
+        if (document.activeElement === el.librarySearchInput) return;
+        const target = e.target;
+        if (target && target.closest && target.closest('input, textarea, select, label, #library-section-tabs, #library-card-menu')) return;
+        if (getEffectiveSectionTabs().length < 2) return;
+        const x = e.touches[0].clientX;
+        if (x < 28 || x > window.innerWidth - 28) return;
+        libSwipeStartX = x;
+        libSwipeStartY = e.touches[0].clientY;
+        libSwipeTracking = true;
+      }, { passive: true });
+      el.libraryViewGridWrap.addEventListener('touchend', (e) => {
+        if (!libSwipeTracking) return;
+        libSwipeTracking = false;
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (!touch) return;
+        const dx = touch.clientX - libSwipeStartX;
+        const dy = touch.clientY - libSwipeStartY;
+        if (Math.abs(dx) > Math.abs(dy) * 1.4 && Math.abs(dx) > 48) {
+          State.lastSectionSwipeAt = Date.now();
+          stepActiveSection(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+      el.libraryViewGridWrap.addEventListener('touchcancel', () => {
+        libSwipeTracking = false;
+      }, { passive: true });
+
       el.libraryViewImportInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length) handleFilesImport(e.target.files, true);
       });
@@ -5111,9 +6231,15 @@ ${spineItems.join('\n')}
         book.genre = el.inputRenameGenre.value.trim();
         const stVal = el.selectRenameStatus.value;
         book.status = ['Ongoing', 'Completed', 'Hiatus'].includes(stVal) ? stVal : 'Ongoing';
+        if (el.selectRenameSection && State.sections.length > 0) {
+          const secVal = el.selectRenameSection.value || '';
+          const validIds = getValidSectionIdSet();
+          book.sectionId = (secVal && validIds.has(secVal)) ? secVal : null;
+        }
         book.description = el.inputRenameDescription.value.trim();
         await Storage.saveBook(book);
         closeRenameModal();
+        ensureValidActiveSection(false);
         renderActiveBook(false);
         renderLibraryView();
         if (State.activeView === 'detail' && State.detailBookId === book.id) renderDetailView();
@@ -5231,6 +6357,7 @@ ${spineItems.join('\n')}
           cover: normalizeCover(book.cover),
           coverAutoChecked: true,
           format: book.format || 'epub',
+          sectionId: (typeof book.sectionId === 'string' && book.sectionId.trim()) ? book.sectionId.trim() : null,
           hasAppendedChapters: true,
           createdAt: Number(book.createdAt) || Date.now(),
           updatedAt: Number(book.updatedAt) || Date.now(),
@@ -5300,6 +6427,8 @@ ${spineItems.join('\n')}
           exportedAt: new Date().toISOString(),
           bookCount: manifestBooks.length,
           globalRules: Array.isArray(State.globalRules) ? State.globalRules : [],
+          sections: normalizeSectionsList(State.sections),
+          showAllTab: State.showAllTab !== false,
           readerPrefs: State.prefs,
           books: manifestBooks
         };
@@ -5347,6 +6476,8 @@ ${spineItems.join('\n')}
           appVersion: String(manifest.appVersion || ''),
           exportedAt: manifest.exportedAt || null,
           globalRules: Array.isArray(manifest.globalRules) ? manifest.globalRules : [],
+          sections: normalizeSectionsList(manifest.sections),
+          showAllTab: typeof manifest.showAllTab === 'boolean' ? manifest.showAllTab : undefined,
           readerPrefs: (manifest.readerPrefs && typeof manifest.readerPrefs === 'object') ? manifest.readerPrefs : null,
           books
         };
@@ -5404,6 +6535,30 @@ ${spineItems.join('\n')}
           applyTypographyPrefs();
         }
 
+        // Merge or replace library sections safely (old backups without sections never break or vanish books)
+        const restoredSections = normalizeSectionsList(bundle.sections);
+        if (isReplace) {
+          State.sections = restoredSections;
+          State.showAllTab = typeof bundle.showAllTab === 'boolean' ? bundle.showAllTab : true;
+        } else {
+          if (restoredSections.length) {
+            const bySecId = new Map(State.sections.map((s) => [s.id, s]));
+            for (const sec of restoredSections) {
+              if (bySecId.has(sec.id)) {
+                bySecId.set(sec.id, Object.assign({}, bySecId.get(sec.id), { name: sec.name }));
+              } else {
+                bySecId.set(sec.id, { id: sec.id, name: sec.name, order: bySecId.size });
+              }
+            }
+            State.sections = normalizeSectionsList(Array.from(bySecId.values()));
+          }
+          if (typeof bundle.showAllTab === 'boolean') {
+            State.showAllTab = bundle.showAllTab;
+          }
+        }
+        saveSectionsState();
+        const validSectionIds = getValidSectionIdSet();
+
         if (isReplace) {
           const oldBooks = State.books.slice();
           for (const ob of oldBooks) {
@@ -5412,16 +6567,22 @@ ${spineItems.join('\n')}
           }
           State.books = [];
           for (const nb of bundle.books) {
+            nb.sectionId = (nb.sectionId && validSectionIds.has(nb.sectionId)) ? nb.sectionId : null;
             await Storage.saveBook(nb);
             State.books.push(nb);
           }
         } else {
           // Merge by id or normalized title so books aren't duplicated
           for (const nb of bundle.books) {
+            nb.sectionId = (nb.sectionId && validSectionIds.has(nb.sectionId)) ? nb.sectionId : null;
             const normTitle = normalizeMatchTitle(nb.title);
             const existIdx = State.books.findIndex((x) => x.id === nb.id || (normTitle && normalizeMatchTitle(x.title) === normTitle));
             if (existIdx >= 0) {
-              nb.id = State.books[existIdx].id;
+              const existingBook = State.books[existIdx];
+              nb.id = existingBook.id;
+              if (!nb.sectionId && existingBook.sectionId && validSectionIds.has(existingBook.sectionId)) {
+                nb.sectionId = existingBook.sectionId;
+              }
               State.books[existIdx] = nb;
               SlidingEngine.clearBook(nb.id);
             } else {
@@ -5430,6 +6591,7 @@ ${spineItems.join('\n')}
             await Storage.saveBook(nb);
           }
         }
+        ensureValidActiveSection(false);
 
         const preferred = State.books.find((b) => b.id === State.prefs.lastBookId) || State.books[0] || null;
         State.activeBook = preferred;
@@ -5449,13 +6611,15 @@ ${spineItems.join('\n')}
 
       async function restoreLegacyJsonBackup(file) {
         if (!State.activeBook) {
-          showToast('Open a novel first to load a single-book .JSON backup.');
-          return false;
+          const msg = 'Single-book .json restore needs an open novel (use Reader → Export → Import JSON).';
+          showToast(msg);
+          return { ok: false, message: msg };
         }
         const parsed = JSON.parse(await file.text());
         if (!parsed || (parsed.app !== 'NReader' && parsed.app !== 'NovelLive')) {
-          showToast('Not a valid NReader backup file.');
-          return false;
+          const msg = 'Not a valid NReader backup file.';
+          showToast(msg);
+          return { ok: false, message: msg };
         }
         const book = State.activeBook;
         if (Array.isArray(parsed.rules)) book.rules = parsed.rules;
@@ -5491,8 +6655,8 @@ ${spineItems.join('\n')}
         await Storage.saveBook(book);
         renderActiveBook(false);
         restoreReadingProgress(book);
-        showToast('Backup restored & applied live');
-        return true;
+        showToast(`Backup restored into "${book.title}"`);
+        return { ok: true, message: `Single-book JSON backup restored into "${book.title}".` };
       }
 
       el.btnBackupExportFull.addEventListener('click', async () => {
@@ -5527,8 +6691,8 @@ ${spineItems.join('\n')}
             setBackupStatus('');
             openRestoreModal(bundle);
           } else if (lower.endsWith('.json')) {
-            const ok = await restoreLegacyJsonBackup(file);
-            setBackupStatus(ok ? 'Single-book JSON backup restored.' : 'Not a valid backup file.', !ok);
+            const res = await restoreLegacyJsonBackup(file);
+            setBackupStatus(res.message, !res.ok);
           } else {
             setBackupStatus('Please select a .zip or .json NReader backup file.', true);
           }
@@ -5686,6 +6850,10 @@ ${spineItems.join('\n')}
           return;
         }
         if (mode === 'separate') {
+          const activeCustomSec = (stayInLibrary && State.activeSectionId && State.activeSectionId !== ALL_SECTION_ID)
+            ? State.sections.find((s) => s.id === State.activeSectionId)
+            : null;
+          incoming.sectionId = activeCustomSec ? activeCustomSec.id : null;
           incoming.lastOpenedAt = Date.now();
           await Storage.saveBook(incoming);
           State.books.unshift(incoming);
@@ -5694,7 +6862,9 @@ ${spineItems.join('\n')}
           closeChaptersDrawer();
           if (stayInLibrary) {
             renderLibraryView();
-            showToast(`Added "${incoming.title}" (${incoming.chapters.length} ch)`);
+            showToast(activeCustomSec
+              ? `Added "${incoming.title}" to "${activeCustomSec.name}"`
+              : `Added "${incoming.title}" (${incoming.chapters.length} ch)`);
           } else {
             setView('reader');
             showToast(`Loaded "${incoming.title}" (${incoming.chapters.length} chapters)`);
@@ -5738,9 +6908,12 @@ ${spineItems.join('\n')}
       el.btnCloseCopyRules.addEventListener('click', closeCopyRulesModal);
       el.modalCopyRulesBackdrop.addEventListener('click', closeCopyRulesModal);
 
-      // Keyboard navigation (Escape closes Settings/Update/QuickNav; Left/Right arrows only when reading)
+      // Keyboard navigation (Escape closes modals/QuickNav; Alt+Arrows switch library sections; Left/Right arrows turn chapters when reading)
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          if (!el.modalConfirmWrap.classList.contains('hidden')) { closeConfirm(); return; }
+          if (!el.modalMoveSectionWrap.classList.contains('hidden')) { closeMoveSectionModal(); return; }
+          if (!el.modalSectionsWrap.classList.contains('hidden')) { closeSectionsModal(); return; }
           if (!el.modalRestoreWrap.classList.contains('hidden')) { closeRestoreModal(); return; }
           if (!el.modalUpdateWrap.classList.contains('hidden')) { closeUpdateModal(); return; }
           if (!el.modalCopyRulesWrap.classList.contains('hidden')) { closeCopyRulesModal(); return; }
@@ -5748,9 +6921,16 @@ ${spineItems.join('\n')}
           if (el.readerQuickNav.classList.contains('is-visible')) { hideQuickNav(); return; }
           return;
         }
-        if (State.activeView !== 'reader') return;
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (State.activeView === 'library') {
+          if (e.altKey && !document.body.classList.contains('modal-open')) {
+            if (e.key === 'ArrowRight') { e.preventDefault(); stepActiveSection(1); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); stepActiveSection(-1); }
+          }
+          return;
+        }
+        if (State.activeView !== 'reader') return;
         if (e.key === 'ArrowRight' && State.activeBook) {
           const nextIdx = findStepChapterIndex(State.activeBook, State.activeBook.progress.chapterIndex, 1);
           if (nextIdx !== null) jumpToChapter(nextIdx);
@@ -5793,7 +6973,11 @@ ${spineItems.join('\n')}
           await Storage.saveBook(demo);
           saved = [demo];
         }
+        const secCfg = Storage.loadSectionsConfig();
+        State.sections = secCfg.sections;
+        State.showAllTab = secCfg.showAllTab;
         State.books = saved;
+        ensureValidActiveSection(true);
         const preferred = saved.find((b) => b.id === State.prefs.lastBookId) || saved[0];
         State.activeBook = preferred;
         renderActiveBook(false);
