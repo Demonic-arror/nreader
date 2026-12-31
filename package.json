@@ -1,6 +1,6 @@
 {
   "name": "nreader",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Lightweight, zero-backend browser-based EPUB/TXT novel reader with live word rules (per-novel & library-wide), paragraph editing/deletion, auto EPUB covers, and exact reading progress resume",
   "author": "Demonic-arror",
   "license": "MIT",
