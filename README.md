@@ -102,6 +102,7 @@ Everything runs locally in your browser with minimal RAM usage. **No accounts. N
 ### Export, Cross-Device Backup & Offline PWA
 - **Download Updated `.EPUB`:** Patches original EPUB XHTML text nodes safely in-place (preserving structure and removing deleted paragraphs), or builds a clean EPUB 3 from `.txt`.
 - **Download Updated `.TXT`:** Clean plain UTF-8 export with all rules, paragraph edits, and deletions applied.
+- **Backup Content (Full Library Transfer — Settings):** Export your **entire library** (every book, all chapters, covers, progress, `This Novel Only` & `All Novels` rules, paragraph edits/deletions, and display settings) as one compressed `.zip` file to move seamlessly between **iOS, Android, and PC**. Restore with **`Merge with Library`** *(default)* or **`Replace Whole Library`** — also supports legacy single-book `.json` backups.
 - **Sync Backup (`.JSON`):** Move per-novel `rules`, library-wide `globalRules`, `paragraphEdits` (including deletions), `progress`, `cover`, metadata (`genre`, `status`, `description`), and `readerPrefs` between PC, Mac, Android, and iPhone. Backward-compatible with legacy `NovelLive` backup files.
 - **Installable PWA:** Includes `manifest.json`, icons (`180`, `192`, `512`), iOS standalone meta tags, and a lightweight Service Worker (`sw.js`) for offline shell caching on HTTPS / `localhost`.
 

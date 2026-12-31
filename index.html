@@ -376,7 +376,7 @@
 
       <!-- Subtle Author Signature Footer -->
       <footer class="pt-4 pb-2 text-center text-[11px] muted flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-        <span>NReader v1.0.0</span>
+        <span id="app-footer-version">NReader</span>
         <span>•</span>
         <span>Made by <a href="https://github.com/Demonic-arror/nreader" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline" style="color: var(--text-main)">Demonic-arror</a></span>
         <span>•</span>
@@ -795,6 +795,63 @@
         </div>
         <input id="slider-line-height" type="range" min="1.3" max="2.3" step="0.05" value="1.75" class="w-full accent-amber-600" />
       </div>
+
+      <!-- Backup Content (Full Library Transfer: iOS <-> Android <-> PC) -->
+      <div class="p-3 rounded-xl subtle flex flex-col gap-2 border bdr">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-semibold muted uppercase tracking-wider">Backup Content</div>
+          <span id="settings-version-label" class="text-[10px] font-semibold muted"></span>
+        </div>
+        <p class="text-[11px] muted leading-snug">
+          Move your entire library (all books, covers, progress, edits, and word rules) between iOS, Android, and PC in one file.
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-backup-export-full" type="button"
+            class="py-2 px-3 rounded-xl text-xs font-semibold text-white hover:opacity-95 transition"
+            style="background-color: var(--accent)">
+            Export Backup
+          </button>
+          <label class="py-2 px-3 rounded-xl border bdr surface text-xs font-semibold text-center cursor-pointer hover:opacity-90 transition">
+            Restore Backup
+            <input id="input-backup-restore-full" type="file" accept=".zip,.json,application/zip,application/json" class="hidden" />
+          </label>
+        </div>
+        <div id="backup-status-msg" class="hidden text-[11px] muted"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Full Backup Restore Mode -->
+  <div id="modal-restore-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="modal-restore-backdrop" class="drawer-backdrop fixed inset-0"></div>
+    <div class="surface relative z-10 w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-semibold text-base">Restore Backup Content</h3>
+        <button id="btn-close-restore" type="button" class="p-1.5 rounded-lg subtle muted" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-restore-summary" class="text-xs muted leading-relaxed"></div>
+
+      <div class="flex flex-col gap-2">
+        <button id="btn-restore-mode-merge" type="button"
+          class="w-full text-left p-3 rounded-xl border bdr surface flex flex-col gap-1 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-semibold">Merge with Library</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full text-white" style="background-color: var(--accent)">Recommended</span>
+          </div>
+          <span class="text-[11px] muted leading-snug">Adds missing books, updates matching books safely, merges All Novels rules, and keeps everything else already on this device.</span>
+        </button>
+
+        <button id="btn-restore-mode-replace" type="button"
+          class="w-full text-left p-3 rounded-xl border bdr surface flex flex-col gap-1 transition">
+          <span class="text-xs sm:text-sm font-semibold">Replace Whole Library</span>
+          <span class="text-[11px] muted leading-snug">Clears current novels on this device and restores the exact library from this backup file.</span>
+        </button>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1 border-t bdr">
+        <button id="btn-cancel-restore" type="button" class="px-3.5 py-1.5 rounded-lg border bdr surface text-xs font-medium">Cancel</button>
+        <button id="btn-apply-restore" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white" style="background-color: var(--accent)">Restore Now</button>
+      </div>
     </div>
   </div>
 
@@ -1012,6 +1069,8 @@
       /* =====================================================================
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
+      // Single source of truth for displayed app version (kept in sync with package.json)
+      const APP_VERSION = '1.2.0';
       // Keep legacy storage keys so existing IndexedDB libraries and preferences stay intact
       const DB_NAME = 'NovelLiveDB_v1';
       const STORE_BOOKS = 'books';
@@ -2094,7 +2153,9 @@ ${spineItems.join('\n')}
         updateAnalysis: null,
         updateMode: 'replace',
         updateFromImport: false,
-        updateStayInLibrary: false
+        updateStayInLibrary: false,
+        pendingRestoreBundle: null,
+        restoreMode: 'merge'
       };
 
       const el = {
@@ -2245,6 +2306,19 @@ ${spineItems.join('\n')}
         modalTypoTitle: document.getElementById('modal-typo-title'),
         settingsEditNovelSection: document.getElementById('settings-edit-novel-section'),
         btnTypo: document.getElementById('btn-typo'),
+        appFooterVersion: document.getElementById('app-footer-version'),
+        settingsVersionLabel: document.getElementById('settings-version-label'),
+        btnBackupExportFull: document.getElementById('btn-backup-export-full'),
+        inputBackupRestoreFull: document.getElementById('input-backup-restore-full'),
+        backupStatusMsg: document.getElementById('backup-status-msg'),
+        modalRestoreWrap: document.getElementById('modal-restore-wrap'),
+        modalRestoreBackdrop: document.getElementById('modal-restore-backdrop'),
+        modalRestoreSummary: document.getElementById('modal-restore-summary'),
+        btnCloseRestore: document.getElementById('btn-close-restore'),
+        btnCancelRestore: document.getElementById('btn-cancel-restore'),
+        btnApplyRestore: document.getElementById('btn-apply-restore'),
+        btnRestoreModeMerge: document.getElementById('btn-restore-mode-merge'),
+        btnRestoreModeReplace: document.getElementById('btn-restore-mode-replace'),
         btnCloseTypo: document.getElementById('btn-close-typo'),
         sliderFontSize: document.getElementById('slider-font-size'),
         labelFontSize: document.getElementById('label-font-size'),
@@ -4509,6 +4583,7 @@ ${spineItems.join('\n')}
         'modal-cover-wrap',
         'modal-update-wrap',
         'modal-copy-rules-wrap',
+        'modal-restore-wrap',
         'drawer-chapters-wrap',
         'drawer-rules-wrap'
       ];
@@ -5142,6 +5217,353 @@ ${spineItems.join('\n')}
         showToast('Updated .TXT downloaded');
       });
 
+      /* =====================================================================
+         FULL LIBRARY BACKUP & RESTORE (ZIP — iOS <-> Android <-> PC)
+         ===================================================================== */
+      function serializeBookForBackup(book) {
+        return {
+          id: String(book.id || ('book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))),
+          title: String(book.title || 'Untitled'),
+          author: String(book.author || 'Unknown'),
+          genre: String(book.genre || ''),
+          status: ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing',
+          description: String(book.description || ''),
+          cover: normalizeCover(book.cover),
+          coverAutoChecked: true,
+          format: book.format || 'epub',
+          hasAppendedChapters: true,
+          createdAt: Number(book.createdAt) || Date.now(),
+          updatedAt: Number(book.updatedAt) || Date.now(),
+          lastOpenedAt: Number(book.lastOpenedAt) || 0,
+          chapters: (Array.isArray(book.chapters) ? book.chapters : []).map((ch, idx) => ({
+            index: idx,
+            title: String((ch && ch.title) || `Chapter ${idx + 1}`),
+            href: ch && ch.href ? String(ch.href) : undefined,
+            paragraphs: Array.isArray(ch && ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
+          })),
+          rules: Array.isArray(book.rules) ? book.rules : [],
+          rulesVersion: Number(book.rulesVersion) || 1,
+          paragraphEdits: (book.paragraphEdits && typeof book.paragraphEdits === 'object') ? book.paragraphEdits : {},
+          progress: {
+            chapterIndex: Math.max(0, Math.floor(Number(book.progress && book.progress.chapterIndex) || 0)),
+            scrollRatio: Math.max(0, Math.min(1, Number(book.progress && book.progress.scrollRatio) || 0)),
+            paragraphIndex: Math.max(0, Math.floor(Number(book.progress && book.progress.paragraphIndex) || 0)),
+            updatedAt: Number(book.progress && book.progress.updatedAt) || Date.now()
+          }
+        };
+      }
+
+      function sanitizeRestoredBook(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        if (!Array.isArray(raw.chapters) || !raw.chapters.length) return null;
+        const clean = serializeBookForBackup(raw);
+        clean.progress.chapterIndex = Math.max(0, Math.min(clean.progress.chapterIndex, clean.chapters.length - 1));
+        clean.rawEpubBuffer = null;
+        return clean;
+      }
+
+      function setBackupStatus(msg, isError = false) {
+        if (!el.backupStatusMsg) return;
+        if (!msg) {
+          el.backupStatusMsg.classList.add('hidden');
+          el.backupStatusMsg.textContent = '';
+          return;
+        }
+        el.backupStatusMsg.textContent = msg;
+        el.backupStatusMsg.classList.remove('hidden');
+        el.backupStatusMsg.style.color = isError ? '#ef4444' : 'var(--text-muted)';
+      }
+
+      async function exportFullLibraryBackupZip() {
+        if (typeof JSZip === 'undefined') {
+          throw new Error('ZIP library unavailable.');
+        }
+        const zip = new JSZip();
+        const manifestBooks = [];
+        for (let i = 0; i < State.books.length; i++) {
+          const b = State.books[i];
+          const path = `books/${String(i).padStart(3, '0')}.json`;
+          const serialized = serializeBookForBackup(b);
+          zip.file(path, JSON.stringify(serialized));
+          manifestBooks.push({
+            id: serialized.id,
+            file: path,
+            title: serialized.title,
+            chapterCount: serialized.chapters.length
+          });
+        }
+        const manifest = {
+          app: 'NReader',
+          backupType: 'full-library',
+          schemaVersion: 1,
+          appVersion: APP_VERSION,
+          exportedAt: new Date().toISOString(),
+          bookCount: manifestBooks.length,
+          globalRules: Array.isArray(State.globalRules) ? State.globalRules : [],
+          readerPrefs: State.prefs,
+          books: manifestBooks
+        };
+        zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+        const blob = await zip.generateAsync({
+          type: 'blob',
+          mimeType: 'application/zip',
+          compression: 'DEFLATE',
+          compressionOptions: { level: 6 }
+        });
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        triggerDownload(blob, `NReader_backup_${dateStamp}.zip`);
+        return { bookCount: manifestBooks.length, sizeBytes: blob.size };
+      }
+
+      async function parseFullBackupZip(file) {
+        if (typeof JSZip === 'undefined') {
+          throw new Error('ZIP library unavailable.');
+        }
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const manifestFile = zip.file('manifest.json');
+        if (!manifestFile) {
+          throw new Error('Missing manifest.json — not an NReader full backup.');
+        }
+        const manifest = JSON.parse(await manifestFile.async('string'));
+        if (!manifest || (manifest.app !== 'NReader' && manifest.app !== 'NovelLive') || manifest.backupType !== 'full-library') {
+          throw new Error('Not a valid NReader full library backup.');
+        }
+        const entries = Array.isArray(manifest.books) ? manifest.books : [];
+        const books = [];
+        for (const entry of entries) {
+          const rel = String((entry && entry.file) || '');
+          // Safe path allowlist (prevents path traversal)
+          if (!/^books\/\d{3,6}\.json$/.test(rel)) continue;
+          const bf = zip.file(rel);
+          if (!bf) continue;
+          const parsedBook = JSON.parse(await bf.async('string'));
+          const clean = sanitizeRestoredBook(parsedBook);
+          if (clean) books.push(clean);
+        }
+        if (!books.length) {
+          throw new Error('No valid books found inside this backup.');
+        }
+        return {
+          appVersion: String(manifest.appVersion || ''),
+          exportedAt: manifest.exportedAt || null,
+          globalRules: Array.isArray(manifest.globalRules) ? manifest.globalRules : [],
+          readerPrefs: (manifest.readerPrefs && typeof manifest.readerPrefs === 'object') ? manifest.readerPrefs : null,
+          books
+        };
+      }
+
+      function selectRestoreMode(mode) {
+        State.restoreMode = mode === 'replace' ? 'replace' : 'merge';
+        const pairs = [
+          [el.btnRestoreModeMerge, 'merge'],
+          [el.btnRestoreModeReplace, 'replace']
+        ];
+        for (const [btn, key] of pairs) {
+          const active = State.restoreMode === key;
+          btn.style.borderColor = active ? 'var(--accent)' : 'var(--border-color)';
+          btn.style.backgroundColor = active ? 'var(--accent-soft)' : 'var(--bg-surface)';
+        }
+      }
+
+      function openRestoreModal(bundle) {
+        State.pendingRestoreBundle = bundle;
+        const ruleTotal = bundle.books.reduce((s, b) => s + (Array.isArray(b.rules) ? b.rules.length : 0), 0);
+        const globalTotal = bundle.globalRules.length;
+        const dateNote = bundle.exportedAt ? ` (saved ${String(bundle.exportedAt).slice(0, 10)})` : '';
+        el.modalRestoreSummary.textContent = `Found ${bundle.books.length} ${bundle.books.length === 1 ? 'novel' : 'novels'}, ${ruleTotal} novel word ${ruleTotal === 1 ? 'rule' : 'rules'}, and ${globalTotal} All Novels ${globalTotal === 1 ? 'rule' : 'rules'}${dateNote}.`;
+        selectRestoreMode('merge');
+        el.modalRestoreWrap.classList.remove('hidden');
+      }
+
+      function closeRestoreModal() {
+        el.modalRestoreWrap.classList.add('hidden');
+        State.pendingRestoreBundle = null;
+      }
+
+      async function applyFullBackupRestore(bundle, mode) {
+        if (!bundle || !Array.isArray(bundle.books) || !bundle.books.length) return;
+        const isReplace = mode === 'replace';
+
+        if (bundle.globalRules && bundle.globalRules.length) {
+          if (isReplace) {
+            State.globalRules = bundle.globalRules.filter((r) => r && r.id);
+          } else {
+            const byId = new Map(State.globalRules.map((r) => [r.id, r]));
+            for (const gr of bundle.globalRules) {
+              if (gr && gr.id) byId.set(gr.id, gr);
+            }
+            State.globalRules = Array.from(byId.values());
+          }
+          Storage.saveGlobalRules(State.globalRules);
+          State.globalRulesVersion += 1;
+        }
+
+        if (bundle.readerPrefs) {
+          State.prefs = Object.assign(State.prefs, bundle.readerPrefs);
+          Storage.savePrefs(State.prefs);
+          applyTypographyPrefs();
+        }
+
+        if (isReplace) {
+          const oldBooks = State.books.slice();
+          for (const ob of oldBooks) {
+            await Storage.deleteBook(ob.id);
+            SlidingEngine.clearBook(ob.id);
+          }
+          State.books = [];
+          for (const nb of bundle.books) {
+            await Storage.saveBook(nb);
+            State.books.push(nb);
+          }
+        } else {
+          // Merge by id or normalized title so books aren't duplicated
+          for (const nb of bundle.books) {
+            const normTitle = normalizeMatchTitle(nb.title);
+            const existIdx = State.books.findIndex((x) => x.id === nb.id || (normTitle && normalizeMatchTitle(x.title) === normTitle));
+            if (existIdx >= 0) {
+              nb.id = State.books[existIdx].id;
+              State.books[existIdx] = nb;
+              SlidingEngine.clearBook(nb.id);
+            } else {
+              State.books.push(nb);
+            }
+            await Storage.saveBook(nb);
+          }
+        }
+
+        const preferred = State.books.find((b) => b.id === State.prefs.lastBookId) || State.books[0] || null;
+        State.activeBook = preferred;
+        if (preferred) {
+          State.prefs.lastBookId = preferred.id;
+          Storage.savePrefs(State.prefs);
+        }
+        renderActiveBook(false);
+        renderLibraryList();
+        renderLibraryView();
+        if (State.activeView === 'detail') {
+          if (State.detailBookId && State.books.some((b) => b.id === State.detailBookId)) renderDetailView();
+          else setView('library');
+        }
+        return { bookCount: bundle.books.length, mode: isReplace ? 'replace' : 'merge' };
+      }
+
+      async function restoreLegacyJsonBackup(file) {
+        if (!State.activeBook) {
+          showToast('Open a novel first to load a single-book .JSON backup.');
+          return false;
+        }
+        const parsed = JSON.parse(await file.text());
+        if (!parsed || (parsed.app !== 'NReader' && parsed.app !== 'NovelLive')) {
+          showToast('Not a valid NReader backup file.');
+          return false;
+        }
+        const book = State.activeBook;
+        if (Array.isArray(parsed.rules)) book.rules = parsed.rules;
+        if (Array.isArray(parsed.globalRules)) {
+          const byId = new Map(State.globalRules.map((r) => [r.id, r]));
+          for (const gr of parsed.globalRules) {
+            if (gr && gr.id) byId.set(gr.id, gr);
+          }
+          State.globalRules = Array.from(byId.values());
+          Storage.saveGlobalRules(State.globalRules);
+          State.globalRulesVersion += 1;
+        }
+        if (parsed.paragraphEdits && typeof parsed.paragraphEdits === 'object') {
+          book.paragraphEdits = parsed.paragraphEdits;
+        }
+        if (parsed.progress && typeof parsed.progress.chapterIndex === 'number') {
+          book.progress.chapterIndex = Math.max(0, Math.min(parsed.progress.chapterIndex, book.chapters.length - 1));
+          book.progress.scrollRatio = Math.max(0, Math.min(1, Number(parsed.progress.scrollRatio) || 0));
+          book.progress.paragraphIndex = Math.max(0, Math.floor(Number(parsed.progress.paragraphIndex) || 0));
+        }
+        if (parsed.cover) book.cover = normalizeCover(parsed.cover);
+        if (typeof parsed.genre === 'string') book.genre = parsed.genre.trim();
+        if (typeof parsed.status === 'string' && ['Ongoing', 'Completed', 'Hiatus'].includes(parsed.status)) {
+          book.status = parsed.status;
+        }
+        if (typeof parsed.description === 'string') book.description = parsed.description.trim();
+        if (parsed.readerPrefs) {
+          State.prefs = Object.assign(State.prefs, parsed.readerPrefs);
+          Storage.savePrefs(State.prefs);
+          applyTypographyPrefs();
+        }
+        book.rulesVersion = (book.rulesVersion || 1) + 1;
+        await Storage.saveBook(book);
+        renderActiveBook(false);
+        restoreReadingProgress(book);
+        showToast('Backup restored & applied live');
+        return true;
+      }
+
+      el.btnBackupExportFull.addEventListener('click', async () => {
+        if (!State.books.length) {
+          setBackupStatus('No novels to back up yet.', true);
+          return;
+        }
+        el.btnBackupExportFull.disabled = true;
+        setBackupStatus('Creating full backup (.zip)...');
+        try {
+          const res = await exportFullLibraryBackupZip();
+          const mb = (res.sizeBytes / (1024 * 1024)).toFixed(2);
+          setBackupStatus(`Backup saved (${res.bookCount} ${res.bookCount === 1 ? 'novel' : 'novels'}, ${mb} MB).`);
+          showToast(`Full backup saved (${res.bookCount} ${res.bookCount === 1 ? 'novel' : 'novels'})`);
+        } catch (err) {
+          setBackupStatus(err.message || 'Could not create backup.', true);
+          showToast(err.message || 'Backup export failed');
+        } finally {
+          el.btnBackupExportFull.disabled = false;
+        }
+      });
+
+      el.inputBackupRestoreFull.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        el.inputBackupRestoreFull.value = '';
+        if (!file) return;
+        const lower = file.name.toLowerCase();
+        setBackupStatus('Reading backup file...');
+        try {
+          if (lower.endsWith('.zip')) {
+            const bundle = await parseFullBackupZip(file);
+            setBackupStatus('');
+            openRestoreModal(bundle);
+          } else if (lower.endsWith('.json')) {
+            const ok = await restoreLegacyJsonBackup(file);
+            setBackupStatus(ok ? 'Single-book JSON backup restored.' : 'Not a valid backup file.', !ok);
+          } else {
+            setBackupStatus('Please select a .zip or .json NReader backup file.', true);
+          }
+        } catch (err) {
+          setBackupStatus(err.message || 'Could not read backup file.', true);
+          showToast(err.message || 'Could not read backup file.');
+        }
+      });
+
+      el.btnRestoreModeMerge.addEventListener('click', () => selectRestoreMode('merge'));
+      el.btnRestoreModeReplace.addEventListener('click', () => selectRestoreMode('replace'));
+      el.btnCloseRestore.addEventListener('click', closeRestoreModal);
+      el.btnCancelRestore.addEventListener('click', closeRestoreModal);
+      el.modalRestoreBackdrop.addEventListener('click', closeRestoreModal);
+      el.btnApplyRestore.addEventListener('click', async () => {
+        const bundle = State.pendingRestoreBundle;
+        const mode = State.restoreMode;
+        if (!bundle) {
+          closeRestoreModal();
+          return;
+        }
+        el.btnApplyRestore.disabled = true;
+        try {
+          const res = await applyFullBackupRestore(bundle, mode);
+          closeRestoreModal();
+          closeSettingsModal();
+          setBackupStatus('');
+          showToast(`Restored ${res.bookCount} ${res.bookCount === 1 ? 'novel' : 'novels'} (${res.mode === 'replace' ? 'replaced library' : 'merged'})`);
+        } catch (err) {
+          showToast(err.message || 'Restore failed.');
+        } finally {
+          el.btnApplyRestore.disabled = false;
+        }
+      });
+
       el.btnExportJson.addEventListener('click', () => {
         const book = State.activeBook;
         if (!book) return;
@@ -5319,6 +5741,7 @@ ${spineItems.join('\n')}
       // Keyboard navigation (Escape closes Settings/Update/QuickNav; Left/Right arrows only when reading)
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          if (!el.modalRestoreWrap.classList.contains('hidden')) { closeRestoreModal(); return; }
           if (!el.modalUpdateWrap.classList.contains('hidden')) { closeUpdateModal(); return; }
           if (!el.modalCopyRulesWrap.classList.contains('hidden')) { closeCopyRulesModal(); return; }
           if (!el.modalTypoWrap.classList.contains('hidden')) { closeSettingsModal(); return; }
@@ -5360,6 +5783,8 @@ ${spineItems.join('\n')}
       }
 
       async function boot() {
+        if (el.appFooterVersion) el.appFooterVersion.textContent = `NReader v${APP_VERSION}`;
+        if (el.settingsVersionLabel) el.settingsVersionLabel.textContent = `v${APP_VERSION}`;
         applyTypographyPrefs();
         await Storage.init();
         let saved = await Storage.getAllBooks();

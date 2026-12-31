@@ -33,6 +33,9 @@ This project is a lightweight, universal, zero-backend, local-first `.epub` and 
   - Settings gear icon in both Library and Reader top bars; hides reader-only **Edit Novel** tools on Library/Detail views.
   - `MutationObserver`-driven `body.modal-open` scroll & touch-bleed lock (`pointer-events: none` on background views, backdrop `touchmove` lock, `overscroll-behavior: contain`, `max-h-[85dvh]`, safe-area padding).
   - Light, Sepia, Dark + custom hex background input, 5 fonts (incl. Nunito), live transparent slider preview, and bottom replace bar on text select.
+- **Full Library Backup Content & Single-Source Version:**
+  - `APP_VERSION` (synced with `package.json`) dynamically drives `#app-footer-version` and `#settings-version-label`.
+  - Settings → **Backup Content** exports all books/chapters/covers/progress/rules/edits/`globalRules`/`readerPrefs` into one compressed `.zip` (`manifest.json` + `books/NNN.json` per book for low iOS Safari RAM) and restores `.zip` (`Merge` or `Replace`, safe path allowlist) plus legacy single-book `.json`.
 - **Export, Backup & PWA:**
   - In-place `.epub` export (patches XHTML text nodes & removes deleted paragraphs), `.txt` export, and `.json` sync backups (`app: 'NReader'`, accepts legacy `'NovelLive'` backups; includes `rules`, `globalRules`, `paragraphEdits`, `progress`, `cover`, metadata, `readerPrefs`).
   - Installable PWA (`manifest.json`, `icons/`, `sw.js` offline shell cache).
