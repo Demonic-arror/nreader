@@ -588,6 +588,51 @@
       font-weight: 600;
     }
 
+    /* Windowed Chapter Index controls (v1.4.0) */
+    .ch-goto-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ch-goto-input {
+      width: 68px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12px;
+      outline: none;
+    }
+    .ch-goto-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ch-window-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--border-color);
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+    .ch-window-btn:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
     /* Font stacks */
     .font-book { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Cambria, serif; }
     .font-modern-serif { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
@@ -913,6 +958,8 @@
             <span class="hidden sm:inline shrink-0">Jump:</span>
             <select id="chapter-quick-jump" aria-label="Jump to chapter"
               class="surface border bdr rounded-lg px-2 py-1.5 text-xs sm:text-sm truncate min-w-0" style="color: var(--text-main)"></select>
+            <input id="bottom-goto-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="#" aria-label="Go to chapter number" class="ch-goto-input" />
+            <button id="btn-bottom-goto" type="button" class="ch-goto-btn">Go</button>
           </div>
 
           <button id="btn-next-chapter" type="button"
@@ -941,6 +988,8 @@
           <span class="hidden sm:inline shrink-0">Jump:</span>
           <select id="qnav-chapter-select" aria-label="Quick jump to chapter"
             class="surface border bdr rounded-lg px-2 py-1.5 text-xs sm:text-sm truncate min-w-0" style="color: var(--text-main)"></select>
+          <input id="qnav-goto-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="#" aria-label="Go to chapter number" class="ch-goto-input" />
+          <button id="btn-qnav-goto" type="button" class="ch-goto-btn">Go</button>
         </div>
 
         <button id="btn-qnav-next" type="button"
@@ -975,9 +1024,13 @@
       </div>
 
       <!-- Chapters Tab -->
-      <div id="panel-chapters" class="flex-1 overflow-y-auto p-3 flex flex-col gap-1">
-        <div class="px-2 pb-2 text-[11px] muted flex items-center justify-between">
-          <span>Tap any chapter to jump (processes N, N+1, N+2)</span>
+      <div id="panel-chapters" class="flex-1 overflow-y-auto p-3 flex flex-col gap-1.5">
+        <div class="px-1 pb-1.5 text-[11px] muted flex items-center justify-between gap-2">
+          <span id="chapters-window-hint" class="truncate">Active window</span>
+          <form id="form-chapters-goto" class="ch-goto-bar shrink-0">
+            <input id="chapters-goto-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Go #" aria-label="Go to chapter number" class="ch-goto-input" />
+            <button type="submit" class="ch-goto-btn">Go</button>
+          </form>
         </div>
         <div id="chapters-list" class="flex flex-col gap-1"></div>
       </div>
@@ -1338,9 +1391,10 @@
   <!-- In-Page Confirm Modal (replaces window.confirm) -->
   <div id="modal-confirm-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
     <div id="modal-confirm-backdrop" class="drawer-backdrop fixed inset-0"></div>
-    <div class="surface relative z-10 w-full max-w-xs rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-4">
+    <div class="surface relative z-10 w-full max-w-xs rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3">
+      <h3 id="confirm-title" class="hidden font-semibold text-base leading-snug"></h3>
       <div id="confirm-message" class="text-sm font-medium leading-relaxed"></div>
-      <div class="flex justify-end gap-2">
+      <div class="flex justify-end gap-2 pt-1">
         <button id="btn-confirm-cancel" type="button" class="px-3.5 py-1.5 rounded-lg border bdr surface text-xs font-medium">Cancel</button>
         <button id="btn-confirm-ok" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold">Confirm</button>
       </div>
@@ -1423,10 +1477,6 @@
             <input id="input-cover-file" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
-        <button id="btn-cover-epub" type="button"
-          class="hidden w-full py-2 px-3 rounded-xl border bdr surface text-xs font-semibold hover:opacity-90">
-          Use EPUB Cover
-        </button>
         <div>
           <div class="text-[11px] font-medium muted mb-1.5">Optional solid cover color</div>
           <div id="cover-color-swatches" class="flex items-center gap-2 flex-wrap"></div>
@@ -1514,14 +1564,114 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.3.3';
-      // Keep legacy storage keys so existing IndexedDB libraries and preferences stay intact
+      const APP_VERSION = '1.4.0';
+      // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
+      const DB_VERSION = 2;
       const STORE_BOOKS = 'books';
+      const STORE_CHAPTERS = 'chapters';
+      const STORE_LEGACY_COVERS = 'legacy_covers';
       const PREFS_KEY = 'novellive_prefs_v1';
       const GLOBAL_RULES_KEY = 'nreader_global_rules_v1';
       const SECTIONS_KEY = 'nreader_sections_v1';
       const ALL_SECTION_ID = '__all__';
+      const CHAPTER_INDEX_BEFORE = 20;
+      const CHAPTER_INDEX_AFTER = 30;
+      const CHAPTER_WINDOW_LOAD_STEP = 50;
+
+      function normalizeLeadFromParagraphs(paras) {
+        const list = Array.isArray(paras) ? paras : [];
+        let lead = '';
+        for (let i = 0; i < list.length && lead.length < 180; i++) {
+          const part = normalizeFingerprintText(list[i]);
+          if (part) lead = lead ? `${lead} ${part}` : part;
+        }
+        return lead.slice(0, 180);
+      }
+
+      function buildSingleChapterMeta(ch, idx) {
+        const title = String((ch && ch.title) || `Chapter ${idx + 1}`);
+        const raw = title.replace(/\s+/g, ' ').trim();
+        const explicit = parseExplicitChapterTitle(raw);
+        const isVol = !explicit && isVolumeDividerTitle(raw);
+        const paras = Array.isArray(ch && ch.paragraphs) ? ch.paragraphs : [];
+        let totalChars = 0;
+        for (let i = 0; i < Math.min(paras.length, 6); i++) {
+          totalChars += String(paras[i] || '').trim().length;
+        }
+        const isBareVol = isVol && paras.length <= 3 && totalChars < 450;
+        return {
+          index: idx,
+          title,
+          isBareVol: Boolean(isBareVol),
+          leadNorm: (typeof (ch && ch.leadNorm) === 'string') ? ch.leadNorm : normalizeLeadFromParagraphs(paras)
+        };
+      }
+
+      function buildBookChapterMetaList(chapters) {
+        if (!Array.isArray(chapters)) return [];
+        return chapters.map((ch, idx) => buildSingleChapterMeta(ch, idx));
+      }
+
+      function getBookChapterCount(book) {
+        if (!book) return 0;
+        if (typeof book.chapterCount === 'number' && Number.isFinite(book.chapterCount)) return Math.max(0, book.chapterCount);
+        if (Array.isArray(book.chapterMeta)) return book.chapterMeta.length;
+        if (Array.isArray(book.chapters)) return book.chapters.length;
+        return 0;
+      }
+
+      function getBookChapterMetaList(book) {
+        if (!book) return [];
+        if (Array.isArray(book.chapterMeta) && book.chapterMeta.length) return book.chapterMeta;
+        if (Array.isArray(book.chapters) && book.chapters.length) return buildBookChapterMetaList(book.chapters);
+        return [];
+      }
+
+      function normalizeCover(raw, legacyFormatOpt) {
+        if (!raw || typeof raw !== 'object') return { type: 'none', origin: 'none' };
+        if (raw.type === 'image' && typeof raw.value === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(raw.value)) {
+          let origin = raw.origin;
+          if (origin !== 'epub' && origin !== 'custom') {
+            origin = legacyFormatOpt === 'epub' ? 'epub' : 'custom';
+          }
+          return { type: 'image', value: raw.value, origin };
+        }
+        if (raw.type === 'color' && typeof raw.value === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.value)) {
+          return { type: 'color', value: raw.value, origin: 'color' };
+        }
+        return { type: 'none', origin: 'none' };
+      }
+
+      function stripBookForMeta(book) {
+        const chapterMeta = getBookChapterMetaList(book);
+        const chapterCount = typeof book.chapterCount === 'number'
+          ? Math.max(0, book.chapterCount)
+          : chapterMeta.length;
+        const cleanMeta = {
+          id: String(book.id),
+          title: String(book.title || 'Untitled'),
+          author: String(book.author || 'Unknown'),
+          genre: String(book.genre || ''),
+          status: ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing',
+          description: String(book.description || ''),
+          format: book.format || 'epub',
+          cover: normalizeCover(book.cover, book.format),
+          coverAutoChecked: Boolean(book.coverAutoChecked),
+          sectionId: (typeof book.sectionId === 'string' && book.sectionId.trim()) ? book.sectionId.trim() : null,
+          progress: Object.assign({ chapterIndex: 0, scrollRatio: 0, paragraphIndex: 0 }, book.progress || {}),
+          rules: Array.isArray(book.rules) ? book.rules : [],
+          rulesVersion: Number(book.rulesVersion) || 1,
+          paragraphEdits: (book.paragraphEdits && typeof book.paragraphEdits === 'object') ? book.paragraphEdits : {},
+          hasAppendedChapters: Boolean(book.hasAppendedChapters),
+          createdAt: Number(book.createdAt) || Date.now(),
+          updatedAt: Number(book.updatedAt) || Number(book.createdAt) || Date.now(),
+          lastOpenedAt: Number(book.lastOpenedAt) || 0,
+          chapterCount,
+          chapterMeta
+        };
+        return cleanMeta;
+      }
 
       function normalizeSectionsList(rawList) {
         if (!Array.isArray(rawList)) return [];
@@ -1546,65 +1696,344 @@
 
       const Storage = {
         db: null,
-        memory: new Map(),
+        memory: new Map(), // bookId -> slim meta
+        memoryChapters: new Map(), // `${bookId}:${index}` -> { bookId, index, title, paragraphs }
+        memoryLegacyCovers: new Map(), // bookId -> { bookId, buffer }
+
+        _deleteBookChaptersFromStore(chaptersStore, bookId) {
+          if (typeof IDBKeyRange !== 'undefined') {
+            const range = IDBKeyRange.bound([bookId, 0], [bookId, Number.MAX_SAFE_INTEGER]);
+            chaptersStore.delete(range);
+          }
+        },
 
         async init() {
           if (typeof indexedDB === 'undefined') return;
           try {
             this.db = await new Promise((resolve, reject) => {
-              const req = indexedDB.open(DB_NAME, 1);
-              req.onupgradeneeded = (e) => {
-                const db = e.target.result;
-                if (!db.objectStoreNames.contains(STORE_BOOKS)) {
-                  db.createObjectStore(STORE_BOOKS, { keyPath: 'id' });
+              const req = indexedDB.open(DB_NAME, DB_VERSION);
+              req.onblocked = () => {
+                if (typeof showToast === 'function') {
+                  showToast('Close other NReader tabs to finish upgrading storage.');
                 }
               };
-              req.onsuccess = () => resolve(req.result);
+              req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                const tx = e.target.transaction;
+                const booksStore = db.objectStoreNames.contains(STORE_BOOKS)
+                  ? tx.objectStore(STORE_BOOKS)
+                  : db.createObjectStore(STORE_BOOKS, { keyPath: 'id' });
+                let chaptersStore;
+                if (db.objectStoreNames.contains(STORE_CHAPTERS)) {
+                  chaptersStore = tx.objectStore(STORE_CHAPTERS);
+                } else {
+                  chaptersStore = db.createObjectStore(STORE_CHAPTERS, { keyPath: ['bookId', 'index'] });
+                  chaptersStore.createIndex('by_book', 'bookId', { unique: false });
+                }
+                const legacyCoversStore = db.objectStoreNames.contains(STORE_LEGACY_COVERS)
+                  ? tx.objectStore(STORE_LEGACY_COVERS)
+                  : db.createObjectStore(STORE_LEGACY_COVERS, { keyPath: 'bookId' });
+
+                // Zero-data-loss synchronous v1 -> v2 migration (no async/await allowed inside onupgradeneeded)
+                if (e.oldVersion > 0 && e.oldVersion < 2) {
+                  const cursorReq = booksStore.openCursor();
+                  cursorReq.onsuccess = (ev) => {
+                    const cursor = ev.target.result;
+                    if (!cursor) return;
+                    const b = cursor.value;
+                    if (b && Array.isArray(b.chapters)) {
+                      const bookId = String(b.id);
+                      const chList = b.chapters;
+                      const normCover = normalizeCover(b.cover, b.format);
+                      for (let idx = 0; idx < chList.length; idx++) {
+                        const ch = chList[idx] || {};
+                        chaptersStore.put({
+                          bookId,
+                          index: idx,
+                          title: String(ch.title || `Chapter ${idx + 1}`),
+                          paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
+                        });
+                      }
+                      if (b.format === 'epub' && b.rawEpubBuffer && !b.coverAutoChecked && normCover.type === 'none') {
+                        legacyCoversStore.put({ bookId, buffer: b.rawEpubBuffer });
+                      }
+                      const meta = stripBookForMeta(Object.assign({}, b, {
+                        cover: normCover,
+                        chapterCount: chList.length,
+                        chapterMeta: buildBookChapterMetaList(chList)
+                      }));
+                      cursor.update(meta);
+                    }
+                    cursor.continue();
+                  };
+                  cursorReq.onerror = () => {
+                    try { tx.abort(); } catch {}
+                  };
+                }
+              };
+              req.onsuccess = () => {
+                const db = req.result;
+                db.onversionchange = () => {
+                  try { db.close(); } catch {}
+                  if (Storage.db === db) Storage.db = null;
+                };
+                resolve(db);
+              };
               req.onerror = () => reject(req.error);
             });
-          } catch (err) {
+          } catch {
             this.db = null;
           }
         },
 
         async getAllBooks() {
-          if (!this.db) return Array.from(this.memory.values());
+          if (!this.db) return Array.from(this.memory.values()).map(stripBookForMeta);
           try {
-            return await new Promise((resolve, reject) => {
+            const rows = await new Promise((resolve, reject) => {
               const tx = this.db.transaction(STORE_BOOKS, 'readonly');
               const req = tx.objectStore(STORE_BOOKS).getAll();
               req.onsuccess = () => resolve(req.result || []);
               req.onerror = () => reject(req.error);
             });
+            return rows.map((r) => {
+              const clean = stripBookForMeta(r);
+              this.memory.set(clean.id, clean);
+              return clean;
+            });
           } catch {
-            return Array.from(this.memory.values());
+            return Array.from(this.memory.values()).map(stripBookForMeta);
           }
         },
 
-        async saveBook(book) {
-          this.memory.set(book.id, book);
-          if (!this.db) return;
+        async saveBookMeta(book) {
+          const meta = stripBookForMeta(book);
+          this.memory.set(meta.id, meta);
+          if (!this.db) return meta;
           try {
             await new Promise((resolve, reject) => {
               const tx = this.db.transaction(STORE_BOOKS, 'readwrite');
-              tx.objectStore(STORE_BOOKS).put(book);
+              tx.objectStore(STORE_BOOKS).put(meta);
               tx.oncomplete = () => resolve();
               tx.onerror = () => reject(tx.error);
+              tx.onabort = () => reject(tx.error);
+            });
+          } catch {
+            // Fallback already updated in memory
+          }
+          return meta;
+        },
+
+        async saveBookWithChapters(book, chapters) {
+          const chList = Array.isArray(chapters) ? chapters : (Array.isArray(book.chapters) ? book.chapters : []);
+          const meta = stripBookForMeta(Object.assign({}, book, {
+            chapterCount: chList.length,
+            chapterMeta: buildBookChapterMetaList(chList)
+          }));
+          this.memory.set(meta.id, meta);
+          for (const key of Array.from(this.memoryChapters.keys())) {
+            if (key.startsWith(`${meta.id}:`)) this.memoryChapters.delete(key);
+          }
+          for (let idx = 0; idx < chList.length; idx++) {
+            const ch = chList[idx] || {};
+            this.memoryChapters.set(`${meta.id}:${idx}`, {
+              bookId: meta.id,
+              index: idx,
+              title: String(ch.title || `Chapter ${idx + 1}`),
+              paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
+            });
+          }
+          if (!this.db) return meta;
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction([STORE_BOOKS, STORE_CHAPTERS], 'readwrite');
+              tx.objectStore(STORE_BOOKS).put(meta);
+              const chStore = tx.objectStore(STORE_CHAPTERS);
+              this._deleteBookChaptersFromStore(chStore, meta.id);
+              for (let idx = 0; idx < chList.length; idx++) {
+                const ch = chList[idx] || {};
+                chStore.put({
+                  bookId: meta.id,
+                  index: idx,
+                  title: String(ch.title || `Chapter ${idx + 1}`),
+                  paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
+                });
+              }
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+              tx.onabort = () => reject(tx.error);
+            });
+          } catch {
+            // Fallback already updated in memory
+          }
+          return meta;
+        },
+
+        async putChapters(bookId, chaptersArray) {
+          const id = String(bookId);
+          const list = Array.isArray(chaptersArray) ? chaptersArray : [];
+          if (!list.length) return;
+          for (const ch of list) {
+            const idx = Number(ch.index);
+            this.memoryChapters.set(`${id}:${idx}`, {
+              bookId: id,
+              index: idx,
+              title: String(ch.title || `Chapter ${idx + 1}`),
+              paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
+            });
+          }
+          if (!this.db) return;
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(STORE_CHAPTERS, 'readwrite');
+              const chStore = tx.objectStore(STORE_CHAPTERS);
+              for (const ch of list) {
+                const idx = Number(ch.index);
+                chStore.put({
+                  bookId: id,
+                  index: idx,
+                  title: String(ch.title || `Chapter ${idx + 1}`),
+                  paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
+                });
+              }
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+              tx.onabort = () => reject(tx.error);
             });
           } catch {
             // Fallback already updated in memory
           }
         },
 
-        async deleteBook(id) {
-          this.memory.delete(id);
+        async getChapter(bookId, index) {
+          const id = String(bookId);
+          const idx = Number(index);
+          const memKey = `${id}:${idx}`;
+          if (!this.db) return this.memoryChapters.get(memKey) || null;
+          try {
+            const row = await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(STORE_CHAPTERS, 'readonly');
+              const req = tx.objectStore(STORE_CHAPTERS).get([id, idx]);
+              req.onsuccess = () => resolve(req.result || null);
+              req.onerror = () => reject(req.error);
+            });
+            return row || this.memoryChapters.get(memKey) || null;
+          } catch {
+            return this.memoryChapters.get(memKey) || null;
+          }
+        },
+
+        async getChapterRange(bookId, startIdx, endIdx) {
+          const id = String(bookId);
+          const s = Math.max(0, Math.floor(Number(startIdx) || 0));
+          const e = Math.max(s, Math.floor(Number(endIdx) || 0));
+          if (!this.db) {
+            const out = [];
+            for (let i = s; i <= e; i++) {
+              const hit = this.memoryChapters.get(`${id}:${i}`);
+              if (hit) out.push(hit);
+            }
+            return out;
+          }
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(STORE_CHAPTERS, 'readonly');
+              const range = IDBKeyRange.bound([id, s], [id, e]);
+              const req = tx.objectStore(STORE_CHAPTERS).getAll(range);
+              req.onsuccess = () => {
+                const rows = (req.result || []).slice().sort((a, b) => a.index - b.index);
+                resolve(rows);
+              };
+              req.onerror = () => reject(req.error);
+            });
+          } catch {
+            const out = [];
+            for (let i = s; i <= e; i++) {
+              const hit = this.memoryChapters.get(`${id}:${i}`);
+              if (hit) out.push(hit);
+            }
+            return out;
+          }
+        },
+
+        async getBookChapters(bookId) {
+          const id = String(bookId);
+          if (!this.db) {
+            const out = [];
+            const prefix = `${id}:`;
+            for (const [k, v] of this.memoryChapters.entries()) {
+              if (k.startsWith(prefix)) out.push(v);
+            }
+            return out.sort((a, b) => a.index - b.index);
+          }
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(STORE_CHAPTERS, 'readonly');
+              const range = IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
+              const req = tx.objectStore(STORE_CHAPTERS).getAll(range);
+              req.onsuccess = () => {
+                const rows = (req.result || []).slice().sort((a, b) => a.index - b.index);
+                resolve(rows);
+              };
+              req.onerror = () => reject(req.error);
+            });
+          } catch {
+            const out = [];
+            const prefix = `${id}:`;
+            for (const [k, v] of this.memoryChapters.entries()) {
+              if (k.startsWith(prefix)) out.push(v);
+            }
+            return out.sort((a, b) => a.index - b.index);
+          }
+        },
+
+        async getAllLegacyCovers() {
+          if (!this.db) return Array.from(this.memoryLegacyCovers.values());
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(STORE_LEGACY_COVERS, 'readonly');
+              const req = tx.objectStore(STORE_LEGACY_COVERS).getAll();
+              req.onsuccess = () => resolve(req.result || []);
+              req.onerror = () => reject(req.error);
+            });
+          } catch {
+            return Array.from(this.memoryLegacyCovers.values());
+          }
+        },
+
+        async deleteLegacyCover(bookId) {
+          const id = String(bookId);
+          this.memoryLegacyCovers.delete(id);
           if (!this.db) return;
           try {
             await new Promise((resolve, reject) => {
-              const tx = this.db.transaction(STORE_BOOKS, 'readwrite');
-              tx.objectStore(STORE_BOOKS).delete(id);
+              const tx = this.db.transaction(STORE_LEGACY_COVERS, 'readwrite');
+              tx.objectStore(STORE_LEGACY_COVERS).delete(id);
               tx.oncomplete = () => resolve();
               tx.onerror = () => reject(tx.error);
+            });
+          } catch {
+            // Ignored
+          }
+        },
+
+        async deleteBook(id) {
+          const bookId = String(id);
+          this.memory.delete(bookId);
+          const prefix = `${bookId}:`;
+          for (const key of Array.from(this.memoryChapters.keys())) {
+            if (key.startsWith(prefix)) this.memoryChapters.delete(key);
+          }
+          this.memoryLegacyCovers.delete(bookId);
+          if (!this.db) return;
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction([STORE_BOOKS, STORE_CHAPTERS, STORE_LEGACY_COVERS], 'readwrite');
+              tx.objectStore(STORE_BOOKS).delete(bookId);
+              this._deleteBookChaptersFromStore(tx.objectStore(STORE_CHAPTERS), bookId);
+              tx.objectStore(STORE_LEGACY_COVERS).delete(bookId);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+              tx.onabort = () => reject(tx.error);
             });
           } catch {
             // Ignored
@@ -1970,14 +2399,18 @@
          ===================================================================== */
       const SlidingEngine = {
         cache: new Map(), // LRU Map: `${bookId}:${chapterIndex}` -> { version, editSig, items, totalHits }
+        inFlight: new Map(), // key -> Promise
         MAX_CACHE_ENTRIES: 20,
         protectedKeys: new Set(),
         bgTimer: null,
-        windowStatus: { current: 0, precached: [] },
+        windowStatus: { bookId: null, current: 0, precached: [] },
 
         clearBook(bookId) {
           for (const key of Array.from(this.cache.keys())) {
             if (key.startsWith(`${bookId}:`)) this.cache.delete(key);
+          }
+          for (const key of Array.from(this.inFlight.keys())) {
+            if (key.startsWith(`${bookId}:`)) this.inFlight.delete(key);
           }
         },
 
@@ -1999,26 +2432,36 @@
           return keys.map((k) => `${k}=${edits[k].updatedAt}`).join('|');
         },
 
-        processChapter(book, chIdx, compiledRulesOpt) {
-          const ch = book.chapters[chIdx];
-          if (!ch) return null;
+        getCachedFresh(book, chIdx) {
           const key = `${book.id}:${chIdx}`;
           const editSig = this.getChapterEditSignature(book, chIdx);
           const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
           const cached = this.cache.get(key);
           if (cached && cached.version === versionKey && cached.editSig === editSig) {
-            // Touch LRU order
             this.cache.delete(key);
             this.cache.set(key, cached);
             return cached;
           }
+          return null;
+        },
+
+        processChapter(book, chIdx, compiledRulesOpt, rawChOpt) {
+          const fresh = this.getCachedFresh(book, chIdx);
+          if (fresh) return fresh;
+
+          const ch = rawChOpt || (Array.isArray(book.chapters) ? book.chapters[chIdx] : null);
+          if (!ch) return null;
+          const key = `${book.id}:${chIdx}`;
+          const editSig = this.getChapterEditSignature(book, chIdx);
+          const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
 
           const compiledRules = Array.isArray(compiledRulesOpt)
             ? compiledRulesOpt
             : compileRules(getEffectiveRules(book));
           const edits = book.paragraphEdits;
           let totalHits = 0;
-          const items = ch.paragraphs.map((rawPara, pIdx) => {
+          const paras = Array.isArray(ch.paragraphs) ? ch.paragraphs : [];
+          const items = paras.map((rawPara, pIdx) => {
             const editObj = edits && edits[`${chIdx}:${pIdx}`];
             const isDeleted = Boolean(editObj && editObj.deleted);
             if (isDeleted) {
@@ -2060,7 +2503,26 @@
           return entry;
         },
 
-        activateWindow(book, chIdx, onPrecacheDone, compiledRulesOpt) {
+        async ensureChapterLoaded(book, chIdx) {
+          if (Array.isArray(book.chapters) && book.chapters[chIdx]) return book.chapters[chIdx];
+          const key = `${book.id}:${chIdx}`;
+          if (this.inFlight.has(key)) return this.inFlight.get(key);
+          const p = Storage.getChapter(book.id, chIdx).finally(() => {
+            this.inFlight.delete(key);
+          });
+          this.inFlight.set(key, p);
+          return p;
+        },
+
+        async processChapterAsync(book, chIdx, compiledRulesOpt) {
+          const fresh = this.getCachedFresh(book, chIdx);
+          if (fresh) return fresh;
+          const rawCh = await this.ensureChapterLoaded(book, chIdx);
+          if (!rawCh) return { version: `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`, editSig: '', items: [], totalHits: 0 };
+          return this.processChapter(book, chIdx, compiledRulesOpt, rawCh);
+        },
+
+        async activateWindow(book, chIdx, onPrecacheDone, compiledRulesOpt) {
           if (this.bgTimer) {
             clearTimeout(this.bgTimer);
             this.bgTimer = null;
@@ -2069,22 +2531,25 @@
           const compiledRules = Array.isArray(compiledRulesOpt)
             ? compiledRulesOpt
             : compileRules(getEffectiveRules(book));
-          const targets = [chIdx + 1, chIdx + 2].filter((idx) => idx >= 0 && idx < book.chapters.length);
+          const total = getBookChapterCount(book);
+          const targets = [chIdx + 1, chIdx + 2].filter((idx) => idx >= 0 && idx < total);
           this.protectedKeys = new Set([`${book.id}:${chIdx}`, ...targets.map((t) => `${book.id}:${t}`)]);
+          this.windowStatus = { bookId: book.id, current: chIdx, precached: [] };
 
-          // 1. Immediately process current chapter N
-          const currentEntry = this.processChapter(book, chIdx, compiledRules);
-          this.windowStatus = { current: chIdx, precached: [] };
+          // 1. Immediately load & process current chapter N
+          const currentEntry = await this.processChapterAsync(book, chIdx, compiledRules);
 
-          // 2. Schedule background pre-processing for N+1 and N+2
+          // 2. Schedule background lazy load + process for N+1 and N+2
           if (targets.length) {
-            this.bgTimer = setTimeout(() => {
+            this.bgTimer = setTimeout(async () => {
               const done = [];
               for (const t of targets) {
-                this.processChapter(book, t, compiledRules);
+                if (this.windowStatus.bookId !== book.id || this.windowStatus.current !== chIdx) return;
+                await this.processChapterAsync(book, t, compiledRules);
                 done.push(t);
               }
-              this.windowStatus = { current: chIdx, precached: done };
+              if (this.windowStatus.bookId !== book.id || this.windowStatus.current !== chIdx) return;
+              this.windowStatus = { bookId: book.id, current: chIdx, precached: done };
               if (typeof onPrecacheDone === 'function') onPrecacheDone(this.windowStatus);
             }, 35);
           } else if (typeof onPrecacheDone === 'function') {
@@ -2230,7 +2695,7 @@
           const ab = await found.file.async('arraybuffer');
           const blob = new Blob([ab], { type: found.mime });
           const dataUrl = await compressCoverImage(blob);
-          return { type: 'image', value: dataUrl };
+          return { type: 'image', value: dataUrl, origin: 'epub' };
         } catch {
           return null;
         }
@@ -2317,19 +2782,20 @@
         }
 
         // Extract embedded EPUB cover image (EPUB 3, EPUB 2, cover XHTML, or cover.*)
-        let extractedCover = { type: 'none' };
+        let extractedCover = { type: 'none', origin: 'none' };
         try {
           const coverEntry = await findEpubCoverEntry(zip, opfPath, opfDoc, manifest);
           if (coverEntry) {
             const coverBuf = await coverEntry.file.async('arraybuffer');
             const coverBlob = new Blob([coverBuf], { type: coverEntry.mime });
             const dataUrl = await compressCoverImage(coverBlob);
-            extractedCover = { type: 'image', value: dataUrl };
+            extractedCover = { type: 'image', value: dataUrl, origin: 'epub' };
           }
         } catch {
-          extractedCover = { type: 'none' };
+          extractedCover = { type: 'none', origin: 'none' };
         }
 
+        // Drop rawEpubBuffer immediately after extraction to save RAM & IndexedDB storage
         return {
           id: 'book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
           title: bookTitle,
@@ -2340,9 +2806,10 @@
           cover: extractedCover,
           coverAutoChecked: true,
           format: 'epub',
-          rawEpubBuffer: arrayBuffer,
           createdAt: Date.now(),
           chapters,
+          chapterCount: chapters.length,
+          chapterMeta: buildBookChapterMetaList(chapters),
           rules: [],
           rulesVersion: 1,
           paragraphEdits: {},
@@ -2445,8 +2912,11 @@
           title: file.name.replace(/\.txt$/i, ''),
           author: 'Imported Text',
           format: 'txt',
+          cover: { type: 'none', origin: 'none' },
           createdAt: Date.now(),
           chapters,
+          chapterCount: chapters.length,
+          chapterMeta: buildBookChapterMetaList(chapters),
           rules: [],
           rulesVersion: 1,
           paragraphEdits: {},
@@ -2503,38 +2973,24 @@
         return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
       }
 
+      function dataUrlToUint8Array(dataUrl) {
+        const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
+        if (!m) return null;
+        const rawMime = m[1].toLowerCase();
+        const mime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+        const ext = mime === 'image/png' ? 'png' : (mime === 'image/webp' ? 'webp' : 'jpg');
+        const bin = atob(m[2]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return { mime, ext, bytes };
+      }
+
       async function exportBookAsEpub(book) {
         if (typeof JSZip === 'undefined') {
           throw new Error('EPUB library unavailable.');
         }
 
-        // Case A: Original EPUB — preserve exact structure, cover, styles, and small size
-        // (If chapters were appended from a partial file, fall through to Case B so all chapters export cleanly.)
-        if (book.format === 'epub' && book.rawEpubBuffer && !book.hasAppendedChapters) {
-          const zip = await JSZip.loadAsync(book.rawEpubBuffer);
-          for (const ch of book.chapters) {
-            if (!ch.href) continue;
-            const zFile = zip.file(ch.href);
-            if (!zFile) continue;
-            const rawXhtml = await zFile.async('string');
-            const updatedXhtml = patchEpubChapterXhtml(rawXhtml, ch.index, book);
-            zip.file(ch.href, updatedXhtml);
-          }
-          // Ensure mimetype is uncompressed first entry per EPUB spec
-          if (zip.file('mimetype')) {
-            zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
-          }
-          const blob = await zip.generateAsync({
-            type: 'blob',
-            mimeType: 'application/epub+zip',
-            compression: 'DEFLATE',
-            compressionOptions: { level: 6 }
-          });
-          triggerDownload(blob, sanitizeFilename(book.title) + '_edited.epub');
-          return;
-        }
-
-        // Case B: TXT or Demo — build a clean, compact, standards-compliant EPUB 3
+        // Clean, standards-compliant EPUB 3 rebuilt lazily chapter-by-chapter (no rawEpubBuffer stored!)
         const zip = new JSZip();
         zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
         zip.file(
@@ -2551,21 +3007,63 @@
           'OEBPS/styles.css',
           `body { font-family: Georgia, serif; line-height: 1.65; margin: 1.2em; }
 h1 { font-size: 1.4em; margin-bottom: 1em; }
-p { margin: 0 0 0.9em 0; text-indent: 1.2em; }`
+p { margin: 0 0 0.9em 0; text-indent: 1.2em; }
+.cover-wrap { text-align: center; margin: 0; padding: 0; }
+.cover-wrap img { max-width: 100%; max-height: 98vh; height: auto; }`
         );
 
         const manifestItems = [];
         const spineItems = [];
         const navItems = [];
+        let coverMetaTag = '';
 
-        for (const ch of book.chapters) {
-          const fname = `ch_${String(ch.index + 1).padStart(4, '0')}.xhtml`;
-          const processed = SlidingEngine.processChapter(book, ch.index);
-          const safeTitle = escapeHtml(applyRulesToString(ch.title, getEffectiveRules(book), false).text);
-          const bodyHtml = processed.items
-            .filter((item) => !item.isDeleted)
-            .map((item) => `  <p>${escapeHtml(item.renderedText)}</p>`)
-            .join('\n');
+        // Embed current cover image (EPUB or custom) into rebuilt EPUB
+        const normCover = normalizeCover(book.cover, book.format);
+        if (normCover.type === 'image') {
+          const decoded = dataUrlToUint8Array(normCover.value);
+          if (decoded) {
+            const coverFile = `cover.${decoded.ext}`;
+            zip.file(`OEBPS/${coverFile}`, decoded.bytes);
+            zip.file(
+              'OEBPS/cover.xhtml',
+              `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <title>Cover</title>
+  <link rel="stylesheet" type="text/css" href="styles.css"/>
+</head>
+<body>
+  <div class="cover-wrap"><img src="${coverFile}" alt="Cover"/></div>
+</body>
+</html>`
+            );
+            manifestItems.push(`    <item id="cover-image" href="${coverFile}" media-type="${decoded.mime}" properties="cover-image"/>`);
+            manifestItems.push(`    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml"/>`);
+            spineItems.push(`    <itemref idref="cover-page" linear="no"/>`);
+            coverMetaTag = `\n    <meta name="cover" content="cover-image"/>`;
+          }
+        }
+
+        const compiledRules = compileRules(getEffectiveRules(book));
+        const totalChapters = getBookChapterCount(book);
+        const edits = book.paragraphEdits || {};
+
+        for (let idx = 0; idx < totalChapters; idx++) {
+          const ch = (await Storage.getChapter(book.id, idx)) || (Array.isArray(book.chapters) ? book.chapters[idx] : null);
+          if (!ch) continue;
+          const fname = `ch_${String(idx + 1).padStart(4, '0')}.xhtml`;
+          // Apply word rules to ALL chapter titles during export
+          const safeTitle = escapeHtml(applyRulesToString(ch.title || `Chapter ${idx + 1}`, null, false, compiledRules).text);
+          const paras = Array.isArray(ch.paragraphs) ? ch.paragraphs : [];
+          const bodyParts = [];
+          for (let pIdx = 0; pIdx < paras.length; pIdx++) {
+            const editObj = edits[`${idx}:${pIdx}`];
+            if (editObj && editObj.deleted) continue;
+            const baseText = editObj ? editObj.text : paras[pIdx];
+            const rendered = applyRulesToString(baseText, null, false, compiledRules).text;
+            bodyParts.push(`  <p>${escapeHtml(rendered)}</p>`);
+          }
 
           zip.file(
             `OEBPS/${fname}`,
@@ -2578,13 +3076,13 @@ p { margin: 0 0 0.9em 0; text-indent: 1.2em; }`
 </head>
 <body>
   <h1>${safeTitle}</h1>
-${bodyHtml}
+${bodyParts.join('\n')}
 </body>
 </html>`
           );
 
-          manifestItems.push(`    <item id="ch${ch.index + 1}" href="${fname}" media-type="application/xhtml+xml"/>`);
-          spineItems.push(`    <itemref idref="ch${ch.index + 1}"/>`);
+          manifestItems.push(`    <item id="ch${idx + 1}" href="${fname}" media-type="application/xhtml+xml"/>`);
+          spineItems.push(`    <itemref idref="ch${idx + 1}"/>`);
           navItems.push(`      <li><a href="${fname}">${safeTitle}</a></li>`);
         }
 
@@ -2607,6 +3105,15 @@ ${navItems.join('\n')}
 
         const safeBookTitle = escapeHtml(book.title);
         const safeAuthor = escapeHtml(book.author || 'Unknown');
+        const safeDesc = book.description && book.description.trim()
+          ? `\n    <dc:description>${escapeHtml(book.description.trim())}</dc:description>`
+          : '';
+        const subjectTags = String(book.genre || '')
+          .split(',')
+          .map((g) => g.trim())
+          .filter(Boolean)
+          .map((g) => `\n    <dc:subject>${escapeHtml(g)}</dc:subject>`)
+          .join('');
         const isoDate = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
         zip.file(
@@ -2614,10 +3121,10 @@ ${navItems.join('\n')}
           `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="bookid">urn:uuid:${book.id}</dc:identifier>
+    <dc:identifier id="bookid">urn:uuid:${escapeHtml(book.id)}</dc:identifier>
     <dc:title>${safeBookTitle}</dc:title>
     <dc:creator>${safeAuthor}</dc:creator>
-    <dc:language>en</dc:language>
+    <dc:language>en</dc:language>${safeDesc}${subjectTags}${coverMetaTag}
     <meta property="dcterms:modified">${isoDate}</meta>
   </metadata>
   <manifest>
@@ -2637,15 +3144,27 @@ ${spineItems.join('\n')}
           compression: 'DEFLATE',
           compressionOptions: { level: 6 }
         });
-        triggerDownload(blob, sanitizeFilename(book.title) + '.epub');
+        triggerDownload(blob, sanitizeFilename(book.title) + '_edited.epub');
       }
 
-      function exportBookAsTxt(book) {
+      async function exportBookAsTxt(book) {
+        const compiledRules = compileRules(getEffectiveRules(book));
+        const totalChapters = getBookChapterCount(book);
+        const edits = book.paragraphEdits || {};
         const parts = [];
-        for (const ch of book.chapters) {
-          const processed = SlidingEngine.processChapter(book, ch.index);
-          const chTitle = applyRulesToString(ch.title, getEffectiveRules(book), false).text;
-          parts.push(chTitle + '\n\n' + processed.items.filter((i) => !i.isDeleted).map((i) => i.renderedText).join('\n\n'));
+        for (let idx = 0; idx < totalChapters; idx++) {
+          const ch = (await Storage.getChapter(book.id, idx)) || (Array.isArray(book.chapters) ? book.chapters[idx] : null);
+          if (!ch) continue;
+          const chTitle = applyRulesToString(ch.title || `Chapter ${idx + 1}`, null, false, compiledRules).text;
+          const paras = Array.isArray(ch.paragraphs) ? ch.paragraphs : [];
+          const outParas = [];
+          for (let pIdx = 0; pIdx < paras.length; pIdx++) {
+            const editObj = edits[`${idx}:${pIdx}`];
+            if (editObj && editObj.deleted) continue;
+            const baseText = editObj ? editObj.text : paras[pIdx];
+            outParas.push(applyRulesToString(baseText, null, false, compiledRules).text);
+          }
+          parts.push(chTitle + '\n\n' + outParas.join('\n\n'));
         }
         const blob = new Blob([parts.join('\n\n\n')], { type: 'text/plain;charset=utf-8' });
         triggerDownload(blob, sanitizeFilename(book.title) + '_edited.txt');
@@ -2683,6 +3202,8 @@ ${spineItems.join('\n')}
         lastSectionSwipeAt: 0,
         paraBlocks: [],
         currentChapterEntry: null,
+        chaptersWindow: { bookId: null, start: 0, end: -1 },
+        detailChaptersWindow: { bookId: null, start: 0, end: -1 },
         readerRenderDirty: false,
         chaptersDrawerDirty: true,
         rulesDrawerDirty: true,
@@ -2795,7 +3316,6 @@ ${spineItems.join('\n')}
         btnCancelCover: document.getElementById('btn-cancel-cover'),
         btnSaveCover: document.getElementById('btn-save-cover'),
         btnCoverNone: document.getElementById('btn-cover-none'),
-        btnCoverEpub: document.getElementById('btn-cover-epub'),
         inputCoverFile: document.getElementById('input-cover-file'),
         coverPreviewBox: document.getElementById('cover-preview-box'),
         coverColorSwatches: document.getElementById('cover-color-swatches'),
@@ -2939,6 +3459,14 @@ ${spineItems.join('\n')}
 
         modalConfirmWrap: document.getElementById('modal-confirm-wrap'),
         modalConfirmBackdrop: document.getElementById('modal-confirm-backdrop'),
+        chaptersWindowHint: document.getElementById('chapters-window-hint'),
+        formChaptersGoto: document.getElementById('form-chapters-goto'),
+        chaptersGotoInput: document.getElementById('chapters-goto-input'),
+        bottomGotoInput: document.getElementById('bottom-goto-input'),
+        btnBottomGoto: document.getElementById('btn-bottom-goto'),
+        qnavGotoInput: document.getElementById('qnav-goto-input'),
+        btnQnavGoto: document.getElementById('btn-qnav-goto'),
+        confirmTitle: document.getElementById('confirm-title'),
         confirmMessage: document.getElementById('confirm-message'),
         btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
         btnConfirmOk: document.getElementById('btn-confirm-ok'),
@@ -2955,8 +3483,15 @@ ${spineItems.join('\n')}
         }, 2600);
       }
 
-      function askConfirm(message, onOk) {
+      function askConfirm(message, onOk, opts) {
+        const title = opts && opts.title ? String(opts.title) : '';
+        const confirmLabel = opts && opts.confirmLabel ? String(opts.confirmLabel) : 'Confirm';
+        if (el.confirmTitle) {
+          el.confirmTitle.textContent = title;
+          el.confirmTitle.classList.toggle('hidden', !title);
+        }
         el.confirmMessage.textContent = message;
+        if (el.btnConfirmOk) el.btnConfirmOk.textContent = confirmLabel;
         State.confirmCallback = onOk;
         el.modalConfirmWrap.classList.remove('hidden');
       }
@@ -3101,12 +3636,17 @@ ${spineItems.join('\n')}
         }
       }
 
-      function renderActiveBook(scrollToTop = false) {
+      let activeRenderSeq = 0;
+
+      async function renderActiveBook(scrollToTop = false) {
         const book = State.activeBook;
         if (!book) return;
+        const total = getBookChapterCount(book);
+        if (!total) return;
+        const seq = ++activeRenderSeq;
         State.readerRenderDirty = false;
 
-        const chIdx = Math.max(0, Math.min(book.progress.chapterIndex || 0, book.chapters.length - 1));
+        const chIdx = Math.max(0, Math.min(book.progress.chapterIndex || 0, total - 1));
         book.progress.chapterIndex = chIdx;
         State.editingParagraphIdx = null;
         hideSelectionPill();
@@ -3119,21 +3659,9 @@ ${spineItems.join('\n')}
         const activeRulesCount = effectiveRules.filter((r) => r.enabled).length;
         el.rulesCountBadge.textContent = String(activeRulesCount);
 
-        // Run sliding-window engine: N immediately, N+1 & N+2 in background
-        const entry = SlidingEngine.activateWindow(book, chIdx, (st) => {
-          updateWindowStatusUI(st);
-          if (!el.drawerChaptersWrap.classList.contains('hidden') && !el.panelChapters.classList.contains('hidden')) {
-            if (State.chaptersDrawerDirty) {
-              renderChaptersList();
-            } else {
-              updateChapterReadyBadges(book, st);
-            }
-          }
-        }, compiledRules);
-        updateWindowStatusUI({ current: chIdx, precached: [] });
-
-        // Chapter header & stats (uses smart chapter numbering that skips front matter & volume pages)
-        const ch = book.chapters[chIdx];
+        // Chapter header & meta (computed instantly from slim chapterMeta — zero IDB reads!)
+        const metaList = getBookChapterMetaList(book);
+        const ch = metaList[chIdx] || { index: chIdx, title: `Chapter ${chIdx + 1}` };
         const chMetaInfo = getBookChapterMeta(book);
         const curMeta = chMetaInfo.items[chIdx];
         if (curMeta && curMeta.kind === 'chapter' && chMetaInfo.totalStoryChapters > 0) {
@@ -3143,20 +3671,10 @@ ${spineItems.join('\n')}
         } else if (curMeta && curMeta.kind === 'front') {
           el.chapterCounterPill.textContent = curMeta.shortLabel;
         } else {
-          el.chapterCounterPill.textContent = `Chapter ${chIdx + 1} of ${book.chapters.length}`;
+          el.chapterCounterPill.textContent = `Chapter ${chIdx + 1} of ${total}`;
         }
         const chTitleProcessed = applyRulesToString(ch.title, null, false, compiledRules).text;
         el.chapterTitle.textContent = chTitleProcessed;
-
-        if (entry.totalHits > 0) {
-          el.chapterHitsPill.textContent = `${entry.totalHits} live ${entry.totalHits === 1 ? 'change' : 'changes'}`;
-          el.chapterHitsPill.classList.remove('hidden');
-        } else {
-          el.chapterHitsPill.classList.add('hidden');
-        }
-
-        // Render paragraphs
-        renderParagraphs(entry);
 
         // Bottom nav controls (end-of-chapter bar + floating double-tap bar)
         const currentChLabel = formatChapterLabel(ch, chIdx, chTitleProcessed, 0, book);
@@ -3168,7 +3686,34 @@ ${spineItems.join('\n')}
         el.btnNextChapter.disabled = !canNext;
         el.btnQnavPrev.disabled = !canPrev;
         el.btnQnavNext.disabled = !canNext;
+
+        // Reset chapter drawer window around active chapter N
+        const win = getChapterIndexWindow(book, chIdx);
+        State.chaptersWindow = { bookId: book.id, start: win.start, end: win.end };
         renderQuickJump(book, chIdx, compiledRules);
+
+        // Run lazy sliding-window engine: load N immediately, N+1 & N+2 in background
+        updateWindowStatusUI({ current: chIdx, precached: [] });
+        const entry = await SlidingEngine.activateWindow(book, chIdx, (st) => {
+          updateWindowStatusUI(st);
+          if (!el.drawerChaptersWrap.classList.contains('hidden') && !el.panelChapters.classList.contains('hidden')) {
+            if (State.chaptersDrawerDirty) {
+              renderChaptersList();
+            } else {
+              updateChapterReadyBadges(book, st);
+            }
+          }
+        }, compiledRules);
+        if (seq !== activeRenderSeq || State.activeBook !== book) return;
+
+        if (entry.totalHits > 0) {
+          el.chapterHitsPill.textContent = `${entry.totalHits} live ${entry.totalHits === 1 ? 'change' : 'changes'}`;
+          el.chapterHitsPill.classList.remove('hidden');
+        } else {
+          el.chapterHitsPill.classList.add('hidden');
+        }
+
+        renderParagraphs(entry);
 
         // Lazily rebuild closed drawers on open
         const chaptersOpen = !el.drawerChaptersWrap.classList.contains('hidden');
@@ -3343,6 +3888,20 @@ ${spineItems.join('\n')}
         State.paraBlocks = blocks;
       }
 
+      // Strict paragraph-edit isolation: metadata write + active chapter re-render ONLY (0 chapter-index / library rebuilds)
+      async function refreshActiveChapterAfterParagraphEdit(book, chIdx) {
+        await Storage.saveBookMeta(book);
+        const entry = await SlidingEngine.processChapterAsync(book, chIdx);
+        if (entry.totalHits > 0) {
+          el.chapterHitsPill.textContent = `${entry.totalHits} live ${entry.totalHits === 1 ? 'change' : 'changes'}`;
+          el.chapterHitsPill.classList.remove('hidden');
+        } else {
+          el.chapterHitsPill.classList.add('hidden');
+        }
+        renderParagraphs(entry);
+        State.rulesDrawerDirty = true;
+      }
+
       async function saveParagraphEdit(pIdx, newText) {
         const book = State.activeBook;
         if (!book) return;
@@ -3356,8 +3915,7 @@ ${spineItems.join('\n')}
         book.paragraphEdits = book.paragraphEdits || {};
         book.paragraphEdits[key] = { text: trimmed, updatedAt: Date.now() };
         State.editingParagraphIdx = null;
-        await Storage.saveBook(book);
-        renderActiveBook(false);
+        await refreshActiveChapterAfterParagraphEdit(book, chIdx);
         showToast('Paragraph updated & saved live');
       }
 
@@ -3369,8 +3927,7 @@ ${spineItems.join('\n')}
         book.paragraphEdits = book.paragraphEdits || {};
         book.paragraphEdits[key] = { deleted: true, text: '', updatedAt: Date.now() };
         State.editingParagraphIdx = null;
-        await Storage.saveBook(book);
-        renderActiveBook(false);
+        await refreshActiveChapterAfterParagraphEdit(book, chIdx);
         showToast('Paragraph deleted (Edit Paragraphs → Restore to undo)');
       }
 
@@ -3383,8 +3940,7 @@ ${spineItems.join('\n')}
           delete book.paragraphEdits[key];
         }
         State.editingParagraphIdx = null;
-        await Storage.saveBook(book);
-        renderActiveBook(false);
+        await refreshActiveChapterAfterParagraphEdit(book, chIdx);
         showToast('Paragraph restored to original');
       }
 
@@ -3419,19 +3975,22 @@ ${spineItems.join('\n')}
       }
 
       function buildChapterDisplayList(book) {
-        const chapters = Array.isArray(book && book.chapters) ? book.chapters : [];
+        const chapters = getBookChapterMetaList(book);
         const bookTitle = (book && book.title) || '';
 
         const parsedList = chapters.map((ch) => {
           const raw = String((ch && ch.title) || '').replace(/\s+/g, ' ').trim();
           const explicit = parseExplicitChapterTitle(raw);
           const isVol = !explicit && isVolumeDividerTitle(raw);
-          const paras = Array.isArray(ch && ch.paragraphs) ? ch.paragraphs : [];
-          let totalChars = 0;
-          for (let i = 0; i < Math.min(paras.length, 6); i++) {
-            totalChars += String(paras[i] || '').trim().length;
+          let isBareVol = Boolean(ch && ch.isBareVol);
+          if (isVol && !(ch && typeof ch.isBareVol === 'boolean')) {
+            const paras = Array.isArray(ch && ch.paragraphs) ? ch.paragraphs : [];
+            let totalChars = 0;
+            for (let i = 0; i < Math.min(paras.length, 6); i++) {
+              totalChars += String(paras[i] || '').trim().length;
+            }
+            isBareVol = paras.length <= 3 && totalChars < 450;
           }
-          const isBareVol = isVol && paras.length <= 3 && totalChars < 450;
           return { raw, explicit, isVol, isBareVol };
         });
 
@@ -3522,10 +4081,11 @@ ${spineItems.join('\n')}
       const ChapterMetaCache = new WeakMap();
 
       function getBookChapterMeta(book) {
-        if (!book || !Array.isArray(book.chapters)) {
+        const metaList = getBookChapterMetaList(book);
+        if (!book || !metaList.length) {
           return { items: [], totalStoryChapters: 0, firstRealChapterIdx: -1, lastRealChapterIdx: -1 };
         }
-        const sig = `${book.chapters.length}|${book.title || ''}|${(book.chapters[0] && book.chapters[0].title) || ''}|${(book.chapters[book.chapters.length - 1] && book.chapters[book.chapters.length - 1].title) || ''}`;
+        const sig = `${metaList.length}|${book.title || ''}|${(metaList[0] && metaList[0].title) || ''}|${(metaList[metaList.length - 1] && metaList[metaList.length - 1].title) || ''}`;
         const hit = ChapterMetaCache.get(book);
         if (hit && hit.sig === sig) return hit.meta;
         const meta = buildChapterDisplayList(book);
@@ -3584,11 +4144,25 @@ ${spineItems.join('\n')}
         return label;
       }
 
+      function getChapterIndexWindow(book, anchorIdx, before = CHAPTER_INDEX_BEFORE, after = CHAPTER_INDEX_AFTER) {
+        const total = getBookChapterCount(book);
+        if (!total) return { start: 0, end: -1, total: 0, ruleStart: 0, ruleEnd: -1 };
+        const cur = Math.max(0, Math.min(Math.floor(Number(anchorIdx) || 0), total - 1));
+        const start = Math.max(0, cur - before);
+        const end = Math.min(total - 1, cur + after);
+        return { start, end, total, ruleStart: start, ruleEnd: end };
+      }
+
       const ChapterLabelsCache = new WeakMap();
 
-      function getProcessedChapterLabels(book, compiledRulesOpt) {
-        if (!book || !Array.isArray(book.chapters)) return { quick: [], list: [] };
-        const sig = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}:${book.chapters.length}:${(book.chapters[0] && book.chapters[0].title) || ''}:${(book.chapters[book.chapters.length - 1] && book.chapters[book.chapters.length - 1].title) || ''}`;
+      function getScopedChapterLabels(book, startIdx, endIdx, anchorIdx, compiledRulesOpt) {
+        const metaList = getBookChapterMetaList(book);
+        const total = metaList.length;
+        if (!total) return { quick: new Map(), list: new Map(), ruleStart: 0, ruleEnd: -1 };
+        const ruleWin = getChapterIndexWindow(book, anchorIdx, CHAPTER_INDEX_BEFORE, CHAPTER_INDEX_AFTER);
+        const s = Math.max(0, Math.min(startIdx, total - 1));
+        const e = Math.max(s, Math.min(endIdx, total - 1));
+        const sig = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}:${total}:${ruleWin.ruleStart}:${ruleWin.ruleEnd}:${s}:${e}:${(metaList[0] && metaList[0].title) || ''}:${(metaList[total - 1] && metaList[total - 1].title) || ''}`;
         const hit = ChapterLabelsCache.get(book);
         if (hit && hit.sig === sig) return hit.data;
 
@@ -3596,38 +4170,44 @@ ${spineItems.join('\n')}
           ? compiledRulesOpt
           : compileRules(getEffectiveRules(book));
         const meta = getBookChapterMeta(book).items;
-        const quick = new Array(book.chapters.length);
-        const list = new Array(book.chapters.length);
-        for (let idx = 0; idx < book.chapters.length; idx++) {
+        const quick = new Map();
+        const list = new Map();
+        for (let idx = s; idx <= e; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume') {
-            quick[idx] = item.displayLabel;
-            list[idx] = item.displayLabel;
+            quick.set(idx, item.displayLabel);
+            list.set(idx, item.displayLabel);
             continue;
           }
-          const c = book.chapters[idx];
-          const processed = applyRulesToString(c.title || '', null, false, compiledRules).text;
-          quick[idx] = formatChapterLabel(c, idx, processed, 72, book);
-          list[idx] = formatChapterLabel(c, idx, processed, 0, book);
+          const c = metaList[idx] || { title: `Chapter ${idx + 1}` };
+          // Only apply word rules to chapter titles inside [N-20 .. N+30] around current chapter N!
+          const inRuleScope = idx >= ruleWin.ruleStart && idx <= ruleWin.ruleEnd;
+          const processed = inRuleScope
+            ? applyRulesToString(c.title || '', null, false, compiledRules).text
+            : (c.title || '');
+          quick.set(idx, formatChapterLabel(c, idx, processed, 72, book));
+          list.set(idx, formatChapterLabel(c, idx, processed, 0, book));
         }
-        const data = { quick, list };
+        const data = { quick, list, ruleStart: ruleWin.ruleStart, ruleEnd: ruleWin.ruleEnd };
         ChapterLabelsCache.set(book, { sig, data });
         return data;
       }
 
       function renderQuickJump(book, chIdx, compiledRulesOpt) {
         const meta = getBookChapterMeta(book).items;
-        const labels = getProcessedChapterLabels(book, compiledRulesOpt).quick;
+        const win = getChapterIndexWindow(book, chIdx);
+        const labels = getScopedChapterLabels(book, win.start, win.end, chIdx, compiledRulesOpt).quick;
         const selects = [el.chapterQuickJump, el.qnavChapterSelect].filter(Boolean);
         if (!selects.length) return;
 
         const frags = selects.map(() => document.createDocumentFragment());
         const currentGroups = selects.map(() => null);
+        let lastVolLabel = null;
 
-        for (let idx = 0; idx < book.chapters.length; idx++) {
+        for (let idx = win.start; idx <= win.end; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume') {
-            // Bare volume divider pages become clean <optgroup> section headers instead of fake chapters!
+            lastVolLabel = item.displayLabel;
             for (let s = 0; s < selects.length; s++) {
               const og = document.createElement('optgroup');
               og.label = item.displayLabel;
@@ -3646,7 +4226,18 @@ ${spineItems.join('\n')}
             continue;
           }
 
-          const label = labels[idx];
+          // Handle mid-volume window starts cleanly by opening an <optgroup> for the current volume
+          if (idx === win.start && item && item.volumeLabel && item.volumeLabel !== lastVolLabel) {
+            lastVolLabel = item.volumeLabel;
+            for (let s = 0; s < selects.length; s++) {
+              const og = document.createElement('optgroup');
+              og.label = item.volumeLabel;
+              frags[s].appendChild(og);
+              currentGroups[s] = og;
+            }
+          }
+
+          const label = labels.get(idx) || `Ch ${idx + 1}`;
           for (let s = 0; s < selects.length; s++) {
             const opt = document.createElement('option');
             opt.value = String(idx);
@@ -3685,13 +4276,9 @@ ${spineItems.join('\n')}
 
       function getChapterFingerprint(ch) {
         const titleNorm = normalizeFingerprintText(ch && ch.title);
-        const paras = (ch && Array.isArray(ch.paragraphs)) ? ch.paragraphs : [];
-        let lead = '';
-        for (let i = 0; i < paras.length && lead.length < 180; i++) {
-          const part = normalizeFingerprintText(paras[i]);
-          if (part) lead = lead ? `${lead} ${part}` : part;
-        }
-        const leadNorm = lead.slice(0, 180);
+        const leadNorm = (ch && typeof ch.leadNorm === 'string')
+          ? ch.leadNorm
+          : normalizeLeadFromParagraphs(ch && ch.paragraphs);
         return {
           titleNorm,
           leadNorm,
@@ -3700,8 +4287,10 @@ ${spineItems.join('\n')}
       }
 
       function analyzeBookUpdate(existingBook, incomingBook) {
-        const oldChs = Array.isArray(existingBook && existingBook.chapters) ? existingBook.chapters : [];
-        const newChs = Array.isArray(incomingBook && incomingBook.chapters) ? incomingBook.chapters : [];
+        const oldChs = getBookChapterMetaList(existingBook);
+        const newChs = Array.isArray(incomingBook && incomingBook.chapters)
+          ? incomingBook.chapters
+          : getBookChapterMetaList(incomingBook);
 
         const oldFps = oldChs.map(getChapterFingerprint);
         const newFps = newChs.map(getChapterFingerprint);
@@ -3813,14 +4402,14 @@ ${spineItems.join('\n')}
         };
       }
 
-      function applyBookUpdate(existingBook, incomingBook, mode) {
+      async function applyBookUpdate(existingBook, incomingBook, mode) {
         const analysis = analyzeBookUpdate(existingBook, incomingBook);
         const now = Date.now();
         const updated = Object.assign({}, existingBook);
 
         // Preserve user metadata & custom cover; only fill blanks from incoming file
-        if (normalizeCover(existingBook.cover).type === 'none' && normalizeCover(incomingBook.cover).type !== 'none') {
-          updated.cover = incomingBook.cover;
+        if (normalizeCover(existingBook.cover, existingBook.format).type === 'none' && normalizeCover(incomingBook.cover, incomingBook.format).type !== 'none') {
+          updated.cover = normalizeCover(incomingBook.cover, incomingBook.format);
           updated.coverAutoChecked = true;
         }
         if ((!existingBook.description || !existingBook.description.trim()) && incomingBook.description) {
@@ -3834,21 +4423,26 @@ ${spineItems.join('\n')}
         }
 
         if (mode === 'append') {
-          const baseChs = (existingBook.chapters || []).map((c, idx) => Object.assign({}, c, { index: idx }));
+          const existingChapters = Array.isArray(existingBook.chapters) && existingBook.chapters.length
+            ? existingBook.chapters
+            : await Storage.getBookChapters(existingBook.id);
+          const baseChs = existingChapters.map((c, idx) => Object.assign({}, c, { index: idx }));
           const added = analysis.chaptersToAppend.map((c, i) => Object.assign({}, c, { index: baseChs.length + i }));
-          updated.chapters = baseChs.concat(added);
+          const finalChapters = baseChs.concat(added);
           if (added.length > 0) {
             updated.hasAppendedChapters = true;
           }
-          // Existing progress, paragraphEdits, and rules stay 100% untouched
+          updated.chapterCount = finalChapters.length;
+          updated.chapterMeta = buildBookChapterMetaList(finalChapters);
           updated.progress = Object.assign({}, existingBook.progress || { chapterIndex: 0, scrollRatio: 0 });
           updated.paragraphEdits = Object.assign({}, existingBook.paragraphEdits || {});
           updated.rules = Array.isArray(existingBook.rules) ? existingBook.rules.slice() : [];
           updated.updatedAt = now;
-          return { book: updated, analysis, addedCount: added.length };
+          return { book: stripBookForMeta(updated), chapters: finalChapters, analysis, addedCount: added.length };
         }
 
-        // mode === 'replace'
+        // mode === 'replace' (never stores rawEpubBuffer!)
+        const incomingChs = Array.isArray(incomingBook.chapters) ? incomingBook.chapters : [];
         const remappedEdits = {};
         const oldEdits = existingBook.paragraphEdits || {};
         for (const [key, val] of Object.entries(oldEdits)) {
@@ -3856,15 +4450,16 @@ ${spineItems.join('\n')}
           if (sep === -1) continue;
           const oldCh = Number(key.slice(0, sep));
           const pIdx = key.slice(sep + 1);
-          let targetCh = analysis.oldToNew.has(oldCh) ? analysis.oldToNew.get(oldCh) : oldCh;
-          if (targetCh >= 0 && targetCh < incomingBook.chapters.length) {
+          const targetCh = analysis.oldToNew.has(oldCh) ? analysis.oldToNew.get(oldCh) : oldCh;
+          if (targetCh >= 0 && targetCh < incomingChs.length) {
             remappedEdits[`${targetCh}:${pIdx}`] = val;
           }
         }
 
-        updated.chapters = incomingBook.chapters.map((c, idx) => Object.assign({}, c, { index: idx }));
+        const finalChapters = incomingChs.map((c, idx) => Object.assign({}, c, { index: idx }));
+        updated.chapterCount = finalChapters.length;
+        updated.chapterMeta = buildBookChapterMetaList(finalChapters);
         updated.format = incomingBook.format || existingBook.format;
-        updated.rawEpubBuffer = incomingBook.format === 'epub' ? incomingBook.rawEpubBuffer : null;
         updated.hasAppendedChapters = false;
         updated.paragraphEdits = remappedEdits;
         updated.rules = Array.isArray(existingBook.rules) ? existingBook.rules.slice() : [];
@@ -3873,7 +4468,7 @@ ${spineItems.join('\n')}
           updatedAt: now
         });
         updated.updatedAt = now;
-        return { book: updated, analysis, addedCount: Math.max(0, updated.chapters.length - analysis.oldCount) };
+        return { book: stripBookForMeta(updated), chapters: finalChapters, analysis, addedCount: Math.max(0, finalChapters.length - analysis.oldCount) };
       }
 
       function triggerUpdateBookFilePicker(book) {
@@ -4018,7 +4613,7 @@ ${spineItems.join('\n')}
         if (added > 0) {
           target.rulesVersion = (target.rulesVersion || 1) + 1;
           SlidingEngine.clearBook(target.id);
-          await Storage.saveBook(target);
+          await Storage.saveBookMeta(target);
           renderActiveBook(false);
           showToast(`Copied ${added} rule${added === 1 ? '' : 's'} from "${source.title}"`);
         } else {
@@ -4048,13 +4643,35 @@ ${spineItems.join('\n')}
         const book = State.activeBook;
         if (!book) return;
         State.chaptersDrawerDirty = false;
-        const currentIdx = book.progress.chapterIndex;
+        const total = getBookChapterCount(book);
+        const currentIdx = Math.max(0, Math.min(book.progress.chapterIndex || 0, Math.max(0, total - 1)));
+        if (State.chaptersWindow.bookId !== book.id || State.chaptersWindow.end < State.chaptersWindow.start) {
+          const def = getChapterIndexWindow(book, currentIdx);
+          State.chaptersWindow = { bookId: book.id, start: def.start, end: def.end };
+        }
+        const winStart = Math.max(0, Math.min(State.chaptersWindow.start, Math.max(0, total - 1)));
+        const winEnd = Math.max(winStart, Math.min(State.chaptersWindow.end, Math.max(0, total - 1)));
+        if (el.chaptersWindowHint) {
+          el.chaptersWindowHint.textContent = total > 0
+            ? `Showing ${winStart + 1}–${winEnd + 1} of ${total}`
+            : 'No chapters';
+        }
+
         const meta = getBookChapterMeta(book).items;
-        const labels = getProcessedChapterLabels(book, compiledRulesOpt).list;
+        const labels = getScopedChapterLabels(book, winStart, winEnd, currentIdx, compiledRulesOpt).list;
         const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
         const frag = document.createDocumentFragment();
 
-        for (let idx = 0; idx < book.chapters.length; idx++) {
+        if (winStart > 0) {
+          const prevBtn = document.createElement('button');
+          prevBtn.type = 'button';
+          prevBtn.dataset.chLoadEarlier = '1';
+          prevBtn.className = 'ch-window-btn mb-1';
+          prevBtn.textContent = `Load ${Math.min(CHAPTER_WINDOW_LOAD_STEP, winStart)} earlier`;
+          frag.appendChild(prevBtn);
+        }
+
+        for (let idx = winStart; idx <= winEnd; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume' && item.skipOnNav && idx !== currentIdx) {
             const divider = document.createElement('div');
@@ -4078,7 +4695,7 @@ ${spineItems.join('\n')}
 
           const titleSpan = document.createElement('span');
           titleSpan.className = 'truncate';
-          titleSpan.textContent = labels[idx];
+          titleSpan.textContent = labels.get(idx) || `Ch ${idx + 1}`;
 
           const badge = document.createElement('span');
           badge.dataset.chBadge = '1';
@@ -4099,22 +4716,20 @@ ${spineItems.join('\n')}
           frag.appendChild(btn);
         }
 
+        if (winEnd < total - 1) {
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.dataset.chLoadMore = '1';
+          nextBtn.className = 'ch-window-btn mt-1';
+          nextBtn.textContent = `Load ${Math.min(CHAPTER_WINDOW_LOAD_STEP, total - 1 - winEnd)} more`;
+          frag.appendChild(nextBtn);
+        }
+
         el.chaptersList.innerHTML = '';
         el.chaptersList.appendChild(frag);
       }
 
       const COVER_COLOR_PRESETS = ['#9a3412', '#1e3a5f', '#2f5233', '#5c4033', '#5b3a66', '#27272a'];
-
-      function normalizeCover(raw) {
-        if (!raw || typeof raw !== 'object') return { type: 'none' };
-        if (raw.type === 'image' && typeof raw.value === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(raw.value)) {
-          return { type: 'image', value: raw.value };
-        }
-        if (raw.type === 'color' && typeof raw.value === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.value)) {
-          return { type: 'color', value: raw.value };
-        }
-        return { type: 'none' };
-      }
 
       function getBookInitials(title) {
         const words = String(title || 'N').trim().split(/\s+/).filter(Boolean);
@@ -4207,7 +4822,7 @@ ${spineItems.join('\n')}
       }
 
       function getBookProgressStats(book) {
-        const rawTotal = Math.max(1, book?.chapters?.length || 1);
+        const rawTotal = Math.max(1, getBookChapterCount(book) || 1);
         const chIdx = Math.max(0, Math.min(book?.progress?.chapterIndex || 0, rawTotal - 1));
         const scrollRatio = Math.max(0, Math.min(1, Number(book?.progress?.scrollRatio) || 0));
         const paraIdx = Math.max(0, Math.floor(Number(book?.progress?.paragraphIndex) || 0));
@@ -4240,7 +4855,7 @@ ${spineItems.join('\n')}
       function runCaptureReadingProgress(saveNow = false) {
         if (State.activeView !== 'reader' || State.isRestoringScroll) return;
         const book = State.activeBook;
-        if (!book || !book.chapters || !book.chapters.length) return;
+        if (!book || getBookChapterCount(book) === 0) return;
 
         const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         const scrollRatio = maxScroll > 0 ? Math.max(0, Math.min(1, window.scrollY / maxScroll)) : 0;
@@ -4269,7 +4884,7 @@ ${spineItems.join('\n')}
             clearTimeout(State.scrollSaveTimer);
             State.scrollSaveTimer = null;
           }
-          Storage.saveBook(book);
+          Storage.saveBookMeta(book);
           return;
         }
 
@@ -4277,7 +4892,7 @@ ${spineItems.join('\n')}
         State.scrollSaveTimer = setTimeout(() => {
           State.scrollSaveTimer = null;
           if (State.activeBook && State.activeBook.id === book.id) {
-            Storage.saveBook(book);
+            Storage.saveBookMeta(book);
           }
         }, 300);
       }
@@ -4348,7 +4963,7 @@ ${spineItems.join('\n')}
           sw.style.outlineOffset = active ? '2px' : '0px';
           sw.setAttribute('aria-label', `Cover color ${hex}`);
           sw.addEventListener('click', () => {
-            State.coverDraft = { type: 'color', value: hex };
+            State.coverDraft = { type: 'color', value: hex, origin: 'color' };
             el.coverStatusMsg.classList.add('hidden');
             renderCoverPreview();
           });
@@ -4359,8 +4974,7 @@ ${spineItems.join('\n')}
       function openCoverModal(book) {
         if (!book) return;
         State.coverEditingBookId = book.id;
-        State.coverDraft = normalizeCover(book.cover);
-        el.btnCoverEpub.classList.toggle('hidden', !book.rawEpubBuffer);
+        State.coverDraft = normalizeCover(book.cover, book.format);
         el.inputCoverFile.value = '';
         el.coverStatusMsg.classList.add('hidden');
         renderCoverPreview();
@@ -4375,7 +4989,8 @@ ${spineItems.join('\n')}
       async function jumpToChapter(idx) {
         const book = State.activeBook;
         if (!book) return;
-        if (idx < 0 || idx >= book.chapters.length) return;
+        const total = getBookChapterCount(book);
+        if (idx < 0 || idx >= total) return;
         if (State.scrollSaveTimer) {
           clearTimeout(State.scrollSaveTimer);
           State.scrollSaveTimer = null;
@@ -4384,8 +4999,8 @@ ${spineItems.join('\n')}
         book.progress.scrollRatio = 0;
         book.progress.paragraphIndex = 0;
         book.progress.updatedAt = Date.now();
-        await Storage.saveBook(book);
-        renderActiveBook(true);
+        await Storage.saveBookMeta(book);
+        await renderActiveBook(true);
       }
 
       function hideCardMenu() {
@@ -4545,30 +5160,71 @@ ${spineItems.join('\n')}
           <div class="p-2.5 rounded-xl subtle"><div class="text-sm font-bold">${editCount}</div><div class="text-[11px] muted">Edited Paras</div></div>
         `;
 
-        // Chapters panel
-        el.detailPanelChapters.innerHTML = '';
+        // Chapters panel (windowed [N-20..N+30] with DocumentFragment + Load earlier/more + Go to #)
+        const totalDetailCh = getBookChapterCount(book);
+        if (State.detailChaptersWindow.bookId !== book.id || State.detailChaptersWindow.end < State.detailChaptersWindow.start) {
+          const defWin = getChapterIndexWindow(book, prog.chIdx);
+          State.detailChaptersWindow = { bookId: book.id, start: defWin.start, end: defWin.end };
+        }
+        const dStart = Math.max(0, Math.min(State.detailChaptersWindow.start, Math.max(0, totalDetailCh - 1)));
+        const dEnd = Math.max(dStart, Math.min(State.detailChaptersWindow.end, Math.max(0, totalDetailCh - 1)));
+
+        const chFrag = document.createDocumentFragment();
         const updateChBtn = document.createElement('button');
         updateChBtn.type = 'button';
+        updateChBtn.dataset.detailUpdateBtn = '1';
         updateChBtn.className = 'w-full mb-1.5 py-2.5 px-3.5 rounded-xl border bdr surface text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition';
         updateChBtn.style.color = 'var(--accent)';
         updateChBtn.innerHTML = '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Update / Append Chapters (.epub / .txt)</span>';
-        updateChBtn.addEventListener('click', () => triggerUpdateBookFilePicker(book));
-        el.detailPanelChapters.appendChild(updateChBtn);
+        chFrag.appendChild(updateChBtn);
+
+        const barRow = document.createElement('div');
+        barRow.className = 'flex items-center justify-between gap-2 px-1 pb-1.5 text-[11px] muted';
+        const hintSpan = document.createElement('span');
+        hintSpan.textContent = totalDetailCh > 0 ? `Showing ${dStart + 1}–${dEnd + 1} of ${totalDetailCh}` : 'No chapters';
+        const gotoForm = document.createElement('form');
+        gotoForm.dataset.detailGotoForm = '1';
+        gotoForm.className = 'ch-goto-bar shrink-0';
+        const gotoInp = document.createElement('input');
+        gotoInp.type = 'text';
+        gotoInp.setAttribute('inputmode', 'numeric');
+        gotoInp.setAttribute('pattern', '[0-9]*');
+        gotoInp.placeholder = 'Go #';
+        gotoInp.setAttribute('aria-label', 'Go to chapter number');
+        gotoInp.className = 'ch-goto-input';
+        gotoInp.dataset.detailGotoInput = '1';
+        const gotoBtn = document.createElement('button');
+        gotoBtn.type = 'submit';
+        gotoBtn.className = 'ch-goto-btn';
+        gotoBtn.textContent = 'Go';
+        gotoForm.append(gotoInp, gotoBtn);
+        barRow.append(hintSpan, gotoForm);
+        chFrag.appendChild(barRow);
+
+        if (dStart > 0) {
+          const prevBtn = document.createElement('button');
+          prevBtn.type = 'button';
+          prevBtn.dataset.detailLoadEarlier = '1';
+          prevBtn.className = 'ch-window-btn mb-1';
+          prevBtn.textContent = `Load ${Math.min(CHAPTER_WINDOW_LOAD_STEP, dStart)} earlier`;
+          chFrag.appendChild(prevBtn);
+        }
 
         const detailMeta = getBookChapterMeta(book).items;
-        const detailRules = getEffectiveRules(book);
-        (book.chapters || []).forEach((ch, idx) => {
+        const detailLabels = getScopedChapterLabels(book, dStart, dEnd, prog.chIdx).list;
+        for (let idx = dStart; idx <= dEnd; idx++) {
           const item = detailMeta[idx];
           if (item && item.kind === 'volume' && item.skipOnNav && idx !== prog.chIdx) {
             const divider = document.createElement('div');
             divider.className = 'px-2 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider muted border-b bdr';
             divider.textContent = item.displayLabel;
-            el.detailPanelChapters.appendChild(divider);
-            return;
+            chFrag.appendChild(divider);
+            continue;
           }
 
           const row = document.createElement('button');
           row.type = 'button';
+          row.dataset.detailChIdx = String(idx);
           const isCur = idx === prog.chIdx && prog.hasStarted;
           row.className = 'w-full text-left px-3.5 py-2.5 rounded-xl border bdr flex items-center justify-between gap-2 hover:opacity-90 transition';
           row.style.backgroundColor = isCur ? 'var(--accent-soft)' : 'var(--bg-surface)';
@@ -4576,8 +5232,7 @@ ${spineItems.join('\n')}
 
           const left = document.createElement('span');
           left.className = 'text-xs sm:text-sm truncate font-medium';
-          const processed = applyRulesToString(ch.title || '', detailRules, false).text;
-          left.textContent = formatChapterLabel(ch, idx, processed, 0, book);
+          left.textContent = detailLabels.get(idx) || `Ch ${idx + 1}`;
 
           const right = document.createElement('span');
           right.className = 'text-[10px] font-semibold uppercase shrink-0' + (isCur ? '' : ' muted');
@@ -4591,13 +5246,20 @@ ${spineItems.join('\n')}
           }
 
           row.append(left, right);
-          row.addEventListener('click', async () => {
-            selectBook(book.id, true);
-            await jumpToChapter(idx);
-            setView('reader');
-          });
-          el.detailPanelChapters.appendChild(row);
-        });
+          chFrag.appendChild(row);
+        }
+
+        if (dEnd < totalDetailCh - 1) {
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.dataset.detailLoadMore = '1';
+          nextBtn.className = 'ch-window-btn mt-1';
+          nextBtn.textContent = `Load ${Math.min(CHAPTER_WINDOW_LOAD_STEP, totalDetailCh - 1 - dEnd)} more`;
+          chFrag.appendChild(nextBtn);
+        }
+
+        el.detailPanelChapters.innerHTML = '';
+        el.detailPanelChapters.appendChild(chFrag);
 
         // Rules panel
         el.detailPanelRules.innerHTML = '';
@@ -4688,11 +5350,17 @@ ${spineItems.join('\n')}
           renderDetailView();
           window.scrollTo({ top: 0, behavior: 'auto' });
         } else {
-          if (State.readerRenderDirty && State.activeBook) {
-            renderActiveBook(false);
-          }
           applyTypographyPrefs();
-          if (State.activeBook) restoreReadingProgress(State.activeBook);
+          const book = State.activeBook;
+          if (State.readerRenderDirty && book) {
+            renderActiveBook(false).then(() => {
+              if (State.activeView === 'reader' && State.activeBook === book) {
+                restoreReadingProgress(book);
+              }
+            });
+          } else if (book) {
+            restoreReadingProgress(book);
+          }
         }
         el.btnOpenLibraryView.style.borderColor = isLib ? 'var(--accent)' : 'var(--border-color)';
         el.btnOpenLibraryView.style.backgroundColor = isLib ? 'var(--accent-soft)' : 'var(--bg-surface)';
@@ -4966,7 +5634,7 @@ ${spineItems.join('\n')}
                 State.sections.forEach((s, i) => { s.order = i; });
                 for (const b of affected) {
                   b.sectionId = null;
-                  await Storage.saveBook(b);
+                  await Storage.saveBookMeta(b);
                 }
                 if (State.editingSectionId === sec.id) State.editingSectionId = null;
                 saveSectionsState();
@@ -5031,7 +5699,7 @@ ${spineItems.join('\n')}
 
           btn.addEventListener('click', async () => {
             book.sectionId = ch.id;
-            await Storage.saveBook(book);
+            await Storage.saveBookMeta(book);
             closeMoveSectionModal();
             ensureValidActiveSection(false);
             renderLibraryView();
@@ -5101,7 +5769,7 @@ ${spineItems.join('\n')}
         const sort = State.librarySort || 'recent';
         list.sort((a, b) => {
           if (sort === 'title') return (a.title || '').localeCompare(b.title || '');
-          if (sort === 'chapters') return (b.chapters?.length || 0) - (a.chapters?.length || 0);
+          if (sort === 'chapters') return getBookChapterCount(b) - getBookChapterCount(a);
           if (sort === 'progress') {
             const pa = progressMapOpt ? progressMapOpt.get(a.id) : getBookProgressStats(a);
             const pb = progressMapOpt ? progressMapOpt.get(b.id) : getBookProgressStats(b);
@@ -5119,7 +5787,7 @@ ${spineItems.join('\n')}
         let unassignedCount = 0;
         let totalChapters = 0;
         for (const b of State.books) {
-          totalChapters += (b.chapters ? b.chapters.length : 0);
+          totalChapters += getBookChapterCount(b);
           const sid = (typeof b.sectionId === 'string' && b.sectionId) ? b.sectionId : null;
           if (sid && validIds.has(sid)) {
             counts.set(sid, (counts.get(sid) || 0) + 1);
@@ -5409,7 +6077,7 @@ ${spineItems.join('\n')}
               const target = (book.rules || []).find((r) => r.id === rule.id);
               if (target) target.enabled = toggle.checked;
               book.rulesVersion = (book.rulesVersion || 1) + 1;
-              await Storage.saveBook(book);
+              await Storage.saveBookMeta(book);
             }
             renderActiveBook(false);
           });
@@ -5461,7 +6129,7 @@ ${spineItems.join('\n')}
             } else {
               book.rules = (book.rules || []).filter((r) => r.id !== rule.id);
               book.rulesVersion = (book.rulesVersion || 1) + 1;
-              await Storage.saveBook(book);
+              await Storage.saveBookMeta(book);
               showToast('Rule removed');
             }
             renderActiveBook(false);
@@ -5610,7 +6278,7 @@ ${spineItems.join('\n')}
         const activeRules = getEffectiveRules(book).filter((r) => r.enabled).length;
         const counts = getParagraphEditCounts(book);
         el.exportStatsBox.innerHTML = `
-          <div><strong>Book:</strong> ${escapeHtml(book.title)} (${book.chapters.length} chapters)</div>
+          <div><strong>Book:</strong> ${escapeHtml(book.title)} (${getBookChapterCount(book)} chapters)</div>
           <div><strong>Active word rules:</strong> ${activeRules} • <strong>Edited:</strong> ${counts.edited} • <strong>Deleted:</strong> ${counts.deleted}</div>
         `;
         el.modalExportWrap.classList.remove('hidden');
@@ -5655,9 +6323,9 @@ ${spineItems.join('\n')}
               : null;
             newBook.sectionId = activeCustomSec ? activeCustomSec.id : null;
             newBook.lastOpenedAt = Date.now();
-            await Storage.saveBook(newBook);
-            State.books.unshift(newBook);
-            lastAdded = newBook;
+            const savedMeta = await Storage.saveBookWithChapters(newBook, newBook.chapters);
+            State.books.unshift(savedMeta);
+            lastAdded = savedMeta;
             addedCount += 1;
           } catch (err) {
             showToast(err.message || `Could not import "${file.name}".`);
@@ -5680,10 +6348,10 @@ ${spineItems.join('\n')}
               renderLibraryView();
               showToast(addedSec
                 ? `Imported "${lastAdded.title}" into "${addedSec.name}"`
-                : `Added "${lastAdded.title}" (${lastAdded.chapters.length} ch)`);
+                : `Added "${lastAdded.title}" (${getBookChapterCount(lastAdded)} ch)`);
             } else {
               setView('reader');
-              showToast(`Loaded "${lastAdded.title}" (${lastAdded.chapters.length} chapters)`);
+              showToast(`Loaded "${lastAdded.title}" (${getBookChapterCount(lastAdded)} chapters)`);
             }
           }
         }
@@ -5696,12 +6364,16 @@ ${spineItems.join('\n')}
           captureReadingProgress(true);
         }
         found.lastOpenedAt = Date.now();
-        Storage.saveBook(found);
+        Storage.saveBookMeta(found);
         State.activeBook = found;
         State.prefs.lastBookId = found.id;
         Storage.savePrefs(State.prefs);
-        renderActiveBook(false);
-        if (!skipRestore) restoreReadingProgress(found);
+        State.readerRenderDirty = true;
+        if (State.activeView === 'reader') {
+          renderActiveBook(false).then(() => {
+            if (!skipRestore) restoreReadingProgress(found);
+          });
+        }
       }
 
       // Wire up controls
@@ -6098,7 +6770,7 @@ ${spineItems.join('\n')}
         }
 
         book.rulesVersion = (book.rulesVersion || 1) + 1;
-        await Storage.saveBook(book);
+        await Storage.saveBookMeta(book);
         resetRuleForm();
         renderActiveBook(false);
       });
@@ -6354,8 +7026,127 @@ ${spineItems.join('\n')}
         }
       });
 
+      function handleGoToChapterNumber(rawVal, book) {
+        if (!book) return false;
+        const total = getBookChapterCount(book);
+        const num = Math.floor(Number(String(rawVal || '').replace(/[^\d]/g, '')));
+        if (!num || num < 1 || num > total) {
+          showToast(`Enter a chapter number between 1 and ${total}.`);
+          return false;
+        }
+        return num - 1;
+      }
+
+      if (el.btnBottomGoto && el.bottomGotoInput) {
+        const doBottomGoto = () => {
+          const targetIdx = handleGoToChapterNumber(el.bottomGotoInput.value, State.activeBook);
+          if (targetIdx === false) return;
+          el.bottomGotoInput.value = '';
+          el.bottomGotoInput.blur();
+          jumpToChapter(targetIdx);
+        };
+        el.btnBottomGoto.addEventListener('click', doBottomGoto);
+        el.bottomGotoInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); doBottomGoto(); }
+        });
+      }
+
+      if (el.btnQnavGoto && el.qnavGotoInput) {
+        const doQnavGoto = () => {
+          const targetIdx = handleGoToChapterNumber(el.qnavGotoInput.value, State.activeBook);
+          if (targetIdx === false) return;
+          el.qnavGotoInput.value = '';
+          el.qnavGotoInput.blur();
+          hideQuickNav();
+          jumpToChapter(targetIdx);
+        };
+        el.btnQnavGoto.addEventListener('click', doQnavGoto);
+        el.qnavGotoInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); doQnavGoto(); }
+        });
+      }
+
+      if (el.formChaptersGoto && el.chaptersGotoInput) {
+        el.formChaptersGoto.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const targetIdx = handleGoToChapterNumber(el.chaptersGotoInput.value, State.activeBook);
+          if (targetIdx === false) return;
+          el.chaptersGotoInput.value = '';
+          el.chaptersGotoInput.blur();
+          jumpToChapter(targetIdx);
+          closeChaptersDrawer();
+        });
+      }
+
+      el.detailPanelChapters.addEventListener('click', async (ev) => {
+        const target = ev.target;
+        if (!target || !target.closest) return;
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (!book) return;
+        if (target.closest('[data-detail-update-btn]')) {
+          triggerUpdateBookFilePicker(book);
+          return;
+        }
+        if (target.closest('[data-detail-load-earlier]')) {
+          const prevScrollY = window.scrollY;
+          const prevH = document.documentElement.scrollHeight;
+          State.detailChaptersWindow.start = Math.max(0, State.detailChaptersWindow.start - CHAPTER_WINDOW_LOAD_STEP);
+          renderDetailView();
+          const deltaH = document.documentElement.scrollHeight - prevH;
+          if (deltaH > 0) window.scrollTo({ top: prevScrollY + deltaH, behavior: 'auto' });
+          return;
+        }
+        if (target.closest('[data-detail-load-more]')) {
+          const total = getBookChapterCount(book);
+          State.detailChaptersWindow.end = Math.min(total - 1, State.detailChaptersWindow.end + CHAPTER_WINDOW_LOAD_STEP);
+          renderDetailView();
+          return;
+        }
+        const chBtn = target.closest('[data-detail-ch-idx]');
+        if (chBtn) {
+          const idx = Number(chBtn.dataset.detailChIdx);
+          selectBook(book.id, true);
+          await jumpToChapter(idx);
+          setView('reader');
+        }
+      });
+
+      el.detailPanelChapters.addEventListener('submit', async (ev) => {
+        const form = ev.target && ev.target.closest ? ev.target.closest('[data-detail-goto-form]') : null;
+        if (!form) return;
+        ev.preventDefault();
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        const inp = form.querySelector('[data-detail-goto-input]');
+        if (!book || !inp) return;
+        const targetIdx = handleGoToChapterNumber(inp.value, book);
+        if (targetIdx === false) return;
+        inp.value = '';
+        selectBook(book.id, true);
+        await jumpToChapter(targetIdx);
+        setView('reader');
+      });
+
       el.chaptersList.addEventListener('click', (ev) => {
-        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-ch-idx]') : null;
+        const target = ev.target;
+        if (!target || !target.closest) return;
+        if (target.closest('[data-ch-load-earlier]')) {
+          const scroller = el.panelChapters;
+          const prevH = scroller ? scroller.scrollHeight : 0;
+          const prevTop = scroller ? scroller.scrollTop : 0;
+          State.chaptersWindow.start = Math.max(0, State.chaptersWindow.start - CHAPTER_WINDOW_LOAD_STEP);
+          renderChaptersList();
+          if (scroller) scroller.scrollTop = prevTop + (scroller.scrollHeight - prevH);
+          return;
+        }
+        if (target.closest('[data-ch-load-more]')) {
+          const book = State.activeBook;
+          if (!book) return;
+          const total = getBookChapterCount(book);
+          State.chaptersWindow.end = Math.min(total - 1, State.chaptersWindow.end + CHAPTER_WINDOW_LOAD_STEP);
+          renderChaptersList();
+          return;
+        }
+        const btn = target.closest('[data-ch-idx]');
         if (!btn) return;
         jumpToChapter(Number(btn.dataset.chIdx));
         closeChaptersDrawer();
@@ -6629,7 +7420,7 @@ ${spineItems.join('\n')}
           book.sectionId = (secVal && validIds.has(secVal)) ? secVal : null;
         }
         book.description = el.inputRenameDescription.value.trim();
-        await Storage.saveBook(book);
+        await Storage.saveBookMeta(book);
         closeRenameModal();
         ensureValidActiveSection(false);
         renderActiveBook(false);
@@ -6643,23 +7434,9 @@ ${spineItems.join('\n')}
       el.btnCancelCover.addEventListener('click', closeCoverModal);
       el.modalCoverBackdrop.addEventListener('click', closeCoverModal);
       el.btnCoverNone.addEventListener('click', () => {
-        State.coverDraft = { type: 'none' };
+        State.coverDraft = { type: 'none', origin: 'none' };
         el.coverStatusMsg.classList.add('hidden');
         renderCoverPreview();
-      });
-      el.btnCoverEpub.addEventListener('click', async () => {
-        const book = State.books.find((b) => b.id === State.coverEditingBookId);
-        if (!book || !book.rawEpubBuffer) return;
-        el.coverStatusMsg.textContent = 'Reading cover from EPUB file...';
-        el.coverStatusMsg.classList.remove('hidden');
-        const extracted = await extractCoverFromEpubBuffer(book.rawEpubBuffer);
-        if (extracted) {
-          State.coverDraft = extracted;
-          renderCoverPreview();
-          el.coverStatusMsg.textContent = 'EPUB cover loaded — tap Save Cover to apply.';
-        } else {
-          el.coverStatusMsg.textContent = 'No embedded cover image found inside this EPUB.';
-        }
       });
       el.inputCoverFile.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
@@ -6668,7 +7445,7 @@ ${spineItems.join('\n')}
         el.coverStatusMsg.classList.remove('hidden');
         try {
           const dataUrl = await compressCoverImage(file);
-          State.coverDraft = { type: 'image', value: dataUrl };
+          State.coverDraft = { type: 'image', value: dataUrl, origin: 'custom' };
           el.coverStatusMsg.textContent = 'Cover ready — tap Save Cover to apply.';
           renderCoverPreview();
         } catch (err) {
@@ -6677,16 +7454,32 @@ ${spineItems.join('\n')}
           el.inputCoverFile.value = '';
         }
       });
-      el.btnSaveCover.addEventListener('click', async () => {
-        const book = State.books.find((b) => b.id === State.coverEditingBookId);
-        if (!book) return;
-        book.cover = normalizeCover(State.coverDraft);
+      async function commitCoverSave(book, nextCover) {
+        book.cover = nextCover;
         book.coverAutoChecked = true;
-        await Storage.saveBook(book);
+        await Storage.saveBookMeta(book);
         closeCoverModal();
         renderLibraryView();
         if (State.activeView === 'detail' && State.detailBookId === book.id) renderDetailView();
         showToast(book.cover.type === 'none' ? 'Cover reset to no background' : 'Cover updated');
+      }
+      el.btnSaveCover.addEventListener('click', async () => {
+        const book = State.books.find((b) => b.id === State.coverEditingBookId);
+        if (!book) return;
+        const prev = normalizeCover(book.cover, book.format);
+        const next = normalizeCover(State.coverDraft);
+        const isDestroyingEpubCover = prev.origin === 'epub' && (next.type !== 'image' || next.value !== prev.value);
+        if (isDestroyingEpubCover) {
+          askConfirm(
+            'This cover came from the original EPUB file. Removing or replacing it will permanently delete it because the raw EPUB is no longer stored.',
+            async () => {
+              await commitCoverSave(book, next);
+            },
+            { title: 'Delete Original EPUB Cover?', confirmLabel: 'Delete & Save' }
+          );
+          return;
+        }
+        await commitCoverSave(book, next);
       });
 
       // Auto-save reading scroll position (debounced + immediate on hide/leave for iPhone Safari)
@@ -6728,17 +7521,26 @@ ${spineItems.join('\n')}
         }
       });
 
-      el.btnDoExportTxt.addEventListener('click', () => {
+      el.btnDoExportTxt.addEventListener('click', async () => {
         if (!State.activeBook) return;
-        exportBookAsTxt(State.activeBook);
-        el.modalExportWrap.classList.add('hidden');
-        showToast('Updated .TXT downloaded');
+        try {
+          showToast('Building updated .TXT...');
+          await exportBookAsTxt(State.activeBook);
+          el.modalExportWrap.classList.add('hidden');
+          showToast('Updated .TXT downloaded');
+        } catch (err) {
+          showToast(err.message || 'TXT export failed');
+        }
       });
 
       /* =====================================================================
          FULL LIBRARY BACKUP & RESTORE (ZIP — iOS <-> Android <-> PC)
          ===================================================================== */
-      function serializeBookForBackup(book) {
+      function serializeBookForBackup(book, chaptersOpt) {
+        const chSource = Array.isArray(chaptersOpt)
+          ? chaptersOpt
+          : (Array.isArray(book.chapters) ? book.chapters : []);
+        const fmt = book.format || 'epub';
         return {
           id: String(book.id || ('book-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))),
           title: String(book.title || 'Untitled'),
@@ -6746,15 +7548,15 @@ ${spineItems.join('\n')}
           genre: String(book.genre || ''),
           status: ['Ongoing', 'Completed', 'Hiatus'].includes(book.status) ? book.status : 'Ongoing',
           description: String(book.description || ''),
-          cover: normalizeCover(book.cover),
+          cover: normalizeCover(book.cover, fmt),
           coverAutoChecked: true,
-          format: book.format || 'epub',
+          format: fmt,
           sectionId: (typeof book.sectionId === 'string' && book.sectionId.trim()) ? book.sectionId.trim() : null,
           hasAppendedChapters: true,
           createdAt: Number(book.createdAt) || Date.now(),
           updatedAt: Number(book.updatedAt) || Date.now(),
           lastOpenedAt: Number(book.lastOpenedAt) || 0,
-          chapters: (Array.isArray(book.chapters) ? book.chapters : []).map((ch, idx) => ({
+          chapters: chSource.map((ch, idx) => ({
             index: idx,
             title: String((ch && ch.title) || `Chapter ${idx + 1}`),
             href: ch && ch.href ? String(ch.href) : undefined,
@@ -6775,9 +7577,10 @@ ${spineItems.join('\n')}
       function sanitizeRestoredBook(raw) {
         if (!raw || typeof raw !== 'object') return null;
         if (!Array.isArray(raw.chapters) || !raw.chapters.length) return null;
-        const clean = serializeBookForBackup(raw);
+        const clean = serializeBookForBackup(raw, raw.chapters);
         clean.progress.chapterIndex = Math.max(0, Math.min(clean.progress.chapterIndex, clean.chapters.length - 1));
-        clean.rawEpubBuffer = null;
+        clean.chapterCount = clean.chapters.length;
+        clean.chapterMeta = buildBookChapterMetaList(clean.chapters);
         return clean;
       }
 
@@ -6802,7 +7605,9 @@ ${spineItems.join('\n')}
         for (let i = 0; i < State.books.length; i++) {
           const b = State.books[i];
           const path = `books/${String(i).padStart(3, '0')}.json`;
-          const serialized = serializeBookForBackup(b);
+          // Load one book's chapters at a time to keep iOS Safari RAM minimal
+          const chapters = await Storage.getBookChapters(b.id);
+          const serialized = serializeBookForBackup(b, chapters);
           zip.file(path, JSON.stringify(serialized));
           manifestBooks.push({
             id: serialized.id,
@@ -6960,8 +7765,8 @@ ${spineItems.join('\n')}
           State.books = [];
           for (const nb of bundle.books) {
             nb.sectionId = (nb.sectionId && validSectionIds.has(nb.sectionId)) ? nb.sectionId : null;
-            await Storage.saveBook(nb);
-            State.books.push(nb);
+            const savedMeta = await Storage.saveBookWithChapters(nb, nb.chapters);
+            State.books.push(savedMeta);
           }
         } else {
           // Merge by id or normalized title so books aren't duplicated
@@ -6969,18 +7774,20 @@ ${spineItems.join('\n')}
             nb.sectionId = (nb.sectionId && validSectionIds.has(nb.sectionId)) ? nb.sectionId : null;
             const normTitle = normalizeMatchTitle(nb.title);
             const existIdx = State.books.findIndex((x) => x.id === nb.id || (normTitle && normalizeMatchTitle(x.title) === normTitle));
+            let savedMeta;
             if (existIdx >= 0) {
               const existingBook = State.books[existIdx];
               nb.id = existingBook.id;
               if (!nb.sectionId && existingBook.sectionId && validSectionIds.has(existingBook.sectionId)) {
                 nb.sectionId = existingBook.sectionId;
               }
-              State.books[existIdx] = nb;
+              savedMeta = await Storage.saveBookWithChapters(nb, nb.chapters);
+              State.books[existIdx] = savedMeta;
               SlidingEngine.clearBook(nb.id);
             } else {
-              State.books.push(nb);
+              savedMeta = await Storage.saveBookWithChapters(nb, nb.chapters);
+              State.books.push(savedMeta);
             }
-            await Storage.saveBook(nb);
           }
         }
         ensureValidActiveSection(false);
@@ -7028,11 +7835,12 @@ ${spineItems.join('\n')}
           book.paragraphEdits = parsed.paragraphEdits;
         }
         if (parsed.progress && typeof parsed.progress.chapterIndex === 'number') {
-          book.progress.chapterIndex = Math.max(0, Math.min(parsed.progress.chapterIndex, book.chapters.length - 1));
+          const total = Math.max(1, getBookChapterCount(book));
+          book.progress.chapterIndex = Math.max(0, Math.min(parsed.progress.chapterIndex, total - 1));
           book.progress.scrollRatio = Math.max(0, Math.min(1, Number(parsed.progress.scrollRatio) || 0));
           book.progress.paragraphIndex = Math.max(0, Math.floor(Number(parsed.progress.paragraphIndex) || 0));
         }
-        if (parsed.cover) book.cover = normalizeCover(parsed.cover);
+        if (parsed.cover) book.cover = normalizeCover(parsed.cover, book.format);
         if (typeof parsed.genre === 'string') book.genre = parsed.genre.trim();
         if (typeof parsed.status === 'string' && ['Ongoing', 'Completed', 'Hiatus'].includes(parsed.status)) {
           book.status = parsed.status;
@@ -7044,8 +7852,8 @@ ${spineItems.join('\n')}
           applyTypographyPrefs();
         }
         book.rulesVersion = (book.rulesVersion || 1) + 1;
-        await Storage.saveBook(book);
-        renderActiveBook(false);
+        await Storage.saveBookMeta(book);
+        await renderActiveBook(false);
         restoreReadingProgress(book);
         showToast(`Backup restored into "${book.title}"`);
         return { ok: true, message: `Single-book JSON backup restored into "${book.title}".` };
@@ -7167,12 +7975,13 @@ ${spineItems.join('\n')}
             book.paragraphEdits = parsed.paragraphEdits;
           }
           if (parsed.progress && typeof parsed.progress.chapterIndex === 'number') {
-            book.progress.chapterIndex = Math.max(0, Math.min(parsed.progress.chapterIndex, book.chapters.length - 1));
+            const total = Math.max(1, getBookChapterCount(book));
+            book.progress.chapterIndex = Math.max(0, Math.min(parsed.progress.chapterIndex, total - 1));
             book.progress.scrollRatio = Math.max(0, Math.min(1, Number(parsed.progress.scrollRatio) || 0));
             book.progress.paragraphIndex = Math.max(0, Math.floor(Number(parsed.progress.paragraphIndex) || 0));
           }
           if (parsed.cover) {
-            book.cover = normalizeCover(parsed.cover);
+            book.cover = normalizeCover(parsed.cover, book.format);
           }
           if (typeof parsed.genre === 'string') book.genre = parsed.genre.trim();
           if (typeof parsed.status === 'string' && ['Ongoing', 'Completed', 'Hiatus'].includes(parsed.status)) {
@@ -7185,9 +7994,9 @@ ${spineItems.join('\n')}
             applyTypographyPrefs();
           }
           book.rulesVersion = (book.rulesVersion || 1) + 1;
-          await Storage.saveBook(book);
+          await Storage.saveBookMeta(book);
           el.modalExportWrap.classList.add('hidden');
-          renderActiveBook(false);
+          await renderActiveBook(false);
           restoreReadingProgress(book);
           showToast('Backup restored & applied live');
         } catch {
@@ -7247,19 +8056,19 @@ ${spineItems.join('\n')}
             : null;
           incoming.sectionId = activeCustomSec ? activeCustomSec.id : null;
           incoming.lastOpenedAt = Date.now();
-          await Storage.saveBook(incoming);
-          State.books.unshift(incoming);
+          const savedMeta = await Storage.saveBookWithChapters(incoming, incoming.chapters);
+          State.books.unshift(savedMeta);
           closeUpdateModal();
-          selectBook(incoming.id);
+          selectBook(savedMeta.id);
           closeChaptersDrawer();
           if (stayInLibrary) {
             renderLibraryView();
             showToast(activeCustomSec
-              ? `Added "${incoming.title}" to "${activeCustomSec.name}"`
-              : `Added "${incoming.title}" (${incoming.chapters.length} ch)`);
+              ? `Added "${savedMeta.title}" to "${activeCustomSec.name}"`
+              : `Added "${savedMeta.title}" (${getBookChapterCount(savedMeta)} ch)`);
           } else {
             setView('reader');
-            showToast(`Loaded "${incoming.title}" (${incoming.chapters.length} chapters)`);
+            showToast(`Loaded "${savedMeta.title}" (${getBookChapterCount(savedMeta)} chapters)`);
           }
           return;
         }
@@ -7269,30 +8078,30 @@ ${spineItems.join('\n')}
           return;
         }
         const existing = State.books[idx];
-        const result = applyBookUpdate(existing, incoming, mode);
-        const updatedBook = result.book;
-        State.books[idx] = updatedBook;
-        SlidingEngine.clearBook(updatedBook.id);
-        await Storage.saveBook(updatedBook);
-        if (State.activeBook && State.activeBook.id === updatedBook.id) {
-          State.activeBook = updatedBook;
+        const result = await applyBookUpdate(existing, incoming, mode);
+        const savedMeta = await Storage.saveBookWithChapters(result.book, result.chapters);
+        State.books[idx] = savedMeta;
+        SlidingEngine.clearBook(savedMeta.id);
+        if (State.activeBook && State.activeBook.id === savedMeta.id) {
+          State.activeBook = savedMeta;
         }
         closeUpdateModal();
         closeChaptersDrawer();
-        if (State.activeView === 'detail' && State.detailBookId === updatedBook.id) {
+        if (State.activeView === 'detail' && State.detailBookId === savedMeta.id) {
           renderDetailView();
         } else if (State.activeView === 'library') {
           renderLibraryView();
-        } else if (State.activeBook && State.activeBook.id === updatedBook.id) {
-          renderActiveBook(false);
-          restoreReadingProgress(updatedBook);
+        } else if (State.activeBook && State.activeBook.id === savedMeta.id) {
+          await renderActiveBook(false);
+          restoreReadingProgress(savedMeta);
         }
         renderLibraryList();
-        const curCh = (updatedBook.progress ? updatedBook.progress.chapterIndex : 0) + 1;
+        const totalUpdated = getBookChapterCount(savedMeta);
+        const curCh = (savedMeta.progress ? savedMeta.progress.chapterIndex : 0) + 1;
         if (mode === 'append') {
-          showToast(`Added ${result.addedCount} chapter${result.addedCount === 1 ? '' : 's'} → ${updatedBook.chapters.length} total (kept Ch ${curCh})`);
+          showToast(`Added ${result.addedCount} chapter${result.addedCount === 1 ? '' : 's'} → ${totalUpdated} total (kept Ch ${curCh})`);
         } else {
-          showToast(`Updated "${updatedBook.title}" (${updatedBook.chapters.length} ch) • Kept Ch ${curCh} & rules`);
+          showToast(`Updated "${savedMeta.title}" (${totalUpdated} ch) • Kept Ch ${curCh} & rules`);
         }
       });
 
@@ -7335,17 +8144,24 @@ ${spineItems.join('\n')}
       /* =====================================================================
          9. BOOTSTRAP
          ===================================================================== */
-      async function backfillEpubCovers() {
+      async function migrateLegacyCovers() {
+        const legacyItems = await Storage.getAllLegacyCovers();
+        if (!legacyItems.length) return;
         let changed = false;
-        for (const b of State.books) {
-          if (b.format === 'epub' && b.rawEpubBuffer && !b.coverAutoChecked && normalizeCover(b.cover).type === 'none') {
-            const extracted = await extractCoverFromEpubBuffer(b.rawEpubBuffer);
-            b.coverAutoChecked = true;
-            if (extracted) {
-              b.cover = extracted;
-              changed = true;
+        for (const item of legacyItems) {
+          const book = State.books.find((b) => b.id === item.bookId);
+          try {
+            if (book && book.format === 'epub' && !book.coverAutoChecked && normalizeCover(book.cover, book.format).type === 'none') {
+              const extracted = await extractCoverFromEpubBuffer(item.buffer);
+              book.coverAutoChecked = true;
+              if (extracted) {
+                book.cover = Object.assign({}, extracted, { origin: 'epub' });
+                changed = true;
+              }
+              await Storage.saveBookMeta(book);
             }
-            await Storage.saveBook(b);
+          } finally {
+            await Storage.deleteLegacyCover(item.bookId);
           }
         }
         if (changed) {
@@ -7362,8 +8178,8 @@ ${spineItems.join('\n')}
         let saved = await Storage.getAllBooks();
         if (!saved.length) {
           const demo = createDemoBook();
-          await Storage.saveBook(demo);
-          saved = [demo];
+          const demoMeta = await Storage.saveBookWithChapters(demo, demo.chapters);
+          saved = [demoMeta];
         }
         const secCfg = Storage.loadSectionsConfig();
         State.sections = secCfg.sections;
@@ -7374,11 +8190,11 @@ ${spineItems.join('\n')}
         State.activeBook = preferred;
         State.readerRenderDirty = true;
         setView('library');
-        // Defer cover backfill until idle so Home paints immediately
+        // Extract any temporary v1 legacy_covers asynchronously after Home paints, then delete buffers
         if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(() => backfillEpubCovers(), { timeout: 1500 });
+          window.requestIdleCallback(() => migrateLegacyCovers(), { timeout: 1500 });
         } else {
-          setTimeout(() => backfillEpubCovers(), 400);
+          setTimeout(() => migrateLegacyCovers(), 400);
         }
       }
 
