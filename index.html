@@ -1389,7 +1389,7 @@
   </div>
 
   <!-- In-Page Confirm Modal (replaces window.confirm) -->
-  <div id="modal-confirm-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div id="modal-confirm-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="z-index: 90;">
     <div id="modal-confirm-backdrop" class="drawer-backdrop fixed inset-0"></div>
     <div class="surface relative z-10 w-full max-w-xs rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3">
       <h3 id="confirm-title" class="hidden font-semibold text-base leading-snug"></h3>
@@ -1564,7 +1564,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.4.1';
+      const APP_VERSION = '1.4.2';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -4269,22 +4269,22 @@ ${spineItems.join('\n')}
       }
 
       function renderQuickJump(book, chIdx, compiledRulesOpt, precomputedLabelsOpt) {
+        const metaList = getBookChapterMetaList(book);
+        const total = metaList.length;
         const meta = getBookChapterMeta(book).items;
-        const win = getChapterIndexWindow(book, chIdx);
-        const labels = (precomputedLabelsOpt && precomputedLabelsOpt.quick)
+        const ruleWin = getChapterIndexWindow(book, chIdx);
+        const ruledLabels = (precomputedLabelsOpt && precomputedLabelsOpt.quick)
           ? precomputedLabelsOpt.quick
-          : getScopedChapterLabels(book, win.start, win.end, chIdx, compiledRulesOpt).quick;
+          : getScopedChapterLabels(book, ruleWin.ruleStart, ruleWin.ruleEnd, chIdx, compiledRulesOpt).quick;
         const selects = [el.chapterQuickJump, el.qnavChapterSelect].filter(Boolean);
         if (!selects.length) return;
 
         const frags = selects.map(() => document.createDocumentFragment());
         const currentGroups = selects.map(() => null);
-        let lastVolLabel = null;
 
-        for (let idx = win.start; idx <= win.end; idx++) {
+        for (let idx = 0; idx < total; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume') {
-            lastVolLabel = item.displayLabel;
             for (let s = 0; s < selects.length; s++) {
               const og = document.createElement('optgroup');
               og.label = item.displayLabel;
@@ -4303,18 +4303,14 @@ ${spineItems.join('\n')}
             continue;
           }
 
-          // Handle mid-volume window starts cleanly by opening an <optgroup> for the current volume
-          if (idx === win.start && item && item.volumeLabel && item.volumeLabel !== lastVolLabel) {
-            lastVolLabel = item.volumeLabel;
-            for (let s = 0; s < selects.length; s++) {
-              const og = document.createElement('optgroup');
-              og.label = item.volumeLabel;
-              frags[s].appendChild(og);
-              currentGroups[s] = og;
-            }
+          // Word rules stay strictly scoped to [N-20 .. N+30]; outside uses clean raw formatted titles with 0 regexes and no cache bloat
+          let label;
+          if (idx >= ruleWin.ruleStart && idx <= ruleWin.ruleEnd && ruledLabels.has(idx)) {
+            label = ruledLabels.get(idx);
+          } else {
+            const c = metaList[idx] || { title: `Chapter ${idx + 1}` };
+            label = formatChapterLabel(c, idx, c.title || '', 72, book);
           }
-
-          const label = labels.get(idx) || `Ch ${idx + 1}`;
           for (let s = 0; s < selects.length; s++) {
             const opt = document.createElement('option');
             opt.value = String(idx);
@@ -7548,7 +7544,7 @@ ${spineItems.join('\n')}
         const isDestroyingEpubCover = prev.origin === 'epub' && (next.type !== 'image' || next.value !== prev.value);
         if (isDestroyingEpubCover) {
           askConfirm(
-            'This cover came from the original EPUB file. Removing or replacing it will permanently delete it because the raw EPUB is no longer stored.',
+            'This cover came from the original file. Removing or replacing it will permanently delete it.',
             async () => {
               await commitCoverSave(book, next);
             },
