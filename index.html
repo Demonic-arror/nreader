@@ -791,13 +791,6 @@
         <div id="library-view-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-x-2.5 gap-y-4 sm:gap-x-4 sm:gap-y-5"></div>
       </div>
 
-      <!-- Subtle Import Drop Hint -->
-      <label id="library-view-dropzone" for="library-view-import-input"
-        class="mt-2 block w-full py-3.5 px-4 rounded-2xl border border-dashed bdr text-center cursor-pointer hover:opacity-90 transition">
-        <span class="text-xs font-semibold" style="color: var(--accent)">+ Import .EPUB / .TXT</span>
-        <span class="text-xs muted"> — or drop files anywhere here</span>
-      </label>
-
       <!-- Subtle Author Signature Footer -->
       <footer class="pt-4 pb-2 text-center text-[11px] muted flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
         <span id="app-footer-version">NReader</span>
@@ -1596,7 +1589,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.4.3';
+      const APP_VERSION = '1.4.4';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -1900,42 +1893,6 @@
           return meta;
         },
 
-        async putChapters(bookId, chaptersArray) {
-          const id = String(bookId);
-          const list = Array.isArray(chaptersArray) ? chaptersArray : [];
-          if (!list.length) return;
-          for (const ch of list) {
-            const idx = Number(ch.index);
-            this.memoryChapters.set(`${id}:${idx}`, {
-              bookId: id,
-              index: idx,
-              title: String(ch.title || `Chapter ${idx + 1}`),
-              paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
-            });
-          }
-          if (!this.db) return;
-          try {
-            await new Promise((resolve, reject) => {
-              const tx = this.db.transaction(STORE_CHAPTERS, 'readwrite');
-              const chStore = tx.objectStore(STORE_CHAPTERS);
-              for (const ch of list) {
-                const idx = Number(ch.index);
-                chStore.put({
-                  bookId: id,
-                  index: idx,
-                  title: String(ch.title || `Chapter ${idx + 1}`),
-                  paragraphs: Array.isArray(ch.paragraphs) ? ch.paragraphs.map((p) => String(p)) : []
-                });
-              }
-              tx.oncomplete = () => resolve();
-              tx.onerror = () => reject(tx.error);
-              tx.onabort = () => reject(tx.error);
-            });
-          } catch {
-            // Fallback already updated in memory
-          }
-        },
-
         async getChapter(bookId, index) {
           const id = String(bookId);
           const idx = Number(index);
@@ -1951,39 +1908,6 @@
             return row || this.memoryChapters.get(memKey) || null;
           } catch {
             return this.memoryChapters.get(memKey) || null;
-          }
-        },
-
-        async getChapterRange(bookId, startIdx, endIdx) {
-          const id = String(bookId);
-          const s = Math.max(0, Math.floor(Number(startIdx) || 0));
-          const e = Math.max(s, Math.floor(Number(endIdx) || 0));
-          if (!this.db) {
-            const out = [];
-            for (let i = s; i <= e; i++) {
-              const hit = this.memoryChapters.get(`${id}:${i}`);
-              if (hit) out.push(hit);
-            }
-            return out;
-          }
-          try {
-            return await new Promise((resolve, reject) => {
-              const tx = this.db.transaction(STORE_CHAPTERS, 'readonly');
-              const range = IDBKeyRange.bound([id, s], [id, e]);
-              const req = tx.objectStore(STORE_CHAPTERS).getAll(range);
-              req.onsuccess = () => {
-                const rows = (req.result || []).slice().sort((a, b) => a.index - b.index);
-                resolve(rows);
-              };
-              req.onerror = () => reject(req.error);
-            });
-          } catch {
-            const out = [];
-            for (let i = s; i <= e; i++) {
-              const hit = this.memoryChapters.get(`${id}:${i}`);
-              if (hit) out.push(hit);
-            }
-            return out;
           }
         },
 
@@ -2409,15 +2333,6 @@
         });
 
         return { text: plain, hits: totalHits, html };
-      }
-
-      function escapeHtmlChar(ch) {
-        if (ch === '&') return '&amp;';
-        if (ch === '<') return '&lt;';
-        if (ch === '>') return '&gt;';
-        if (ch === '"') return '&quot;';
-        if (ch === "'") return '&#39;';
-        return ch;
       }
 
       function escapeHtml(str) {
@@ -2963,55 +2878,6 @@
         };
       }
 
-      // Safe text-node-only replacement inside XHTML DOM for original EPUB export
-      function patchEpubChapterXhtml(xhtml, chIdx, book) {
-        let isXml = true;
-        let doc = new DOMParser().parseFromString(xhtml, 'application/xhtml+xml');
-        if (doc.querySelector('parsererror') || !doc.body) {
-          isXml = false;
-          doc = new DOMParser().parseFromString(xhtml, 'text/html');
-        }
-        const body = doc.body || doc.documentElement;
-
-        // 1. Apply any full paragraph edits/deletions first (aligned with extracted block elements)
-        const blocks = Array.from(body.querySelectorAll('p, blockquote, li')).filter((el) => {
-          if (el.closest('nav')) return false;
-          return el.textContent.replace(/\s+/g, ' ').trim().length > 0;
-        });
-
-        blocks.forEach((el, pIdx) => {
-          const editObj = book.paragraphEdits && book.paragraphEdits[`${chIdx}:${pIdx}`];
-          if (!editObj) return;
-          if (editObj.deleted) {
-            el.remove();
-          } else {
-            el.textContent = editObj.text;
-          }
-        });
-
-        // 2. Walk every text node in body and apply effective word rules safely (never touches tags/attrs)
-        const effectiveRules = getEffectiveRules(book);
-        const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT, null);
-        const textNodes = [];
-        let node;
-        while ((node = walker.nextNode())) {
-          if (node.nodeValue && node.nodeValue.trim().length > 0) {
-            textNodes.push(node);
-          }
-        }
-        for (const tn of textNodes) {
-          const res = applyRulesToString(tn.nodeValue, effectiveRules, false);
-          if (res.hits > 0) {
-            tn.nodeValue = res.text;
-          }
-        }
-
-        if (isXml) {
-          return new XMLSerializer().serializeToString(doc);
-        }
-        return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
-      }
-
       function dataUrlToUint8Array(dataUrl) {
         const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
         if (!m) return null;
@@ -3322,13 +3188,10 @@ ${spineItems.join('\n')}
         libraryViewSubtitle: document.getElementById('library-view-subtitle'),
         btnBackToReader: document.getElementById('btn-back-to-reader'),
         libraryViewImportInput: document.getElementById('library-view-import-input'),
-        libraryViewDropzone: document.getElementById('library-view-dropzone'),
         librarySearchInput: document.getElementById('library-search-input'),
         librarySortSelect: document.getElementById('library-sort-select'),
-        librarySectionsBar: document.getElementById('library-sections-bar'),
         librarySectionTabs: document.getElementById('library-section-tabs'),
         btnManageSections: document.getElementById('btn-manage-sections'),
-        libraryViewGridWrap: document.getElementById('library-view-grid-wrap'),
         libraryViewGrid: document.getElementById('library-view-grid'),
         modalSectionsWrap: document.getElementById('modal-sections-wrap'),
         modalSectionsBackdrop: document.getElementById('modal-sections-backdrop'),
@@ -7469,10 +7332,6 @@ ${spineItems.join('\n')}
         }
       }
 
-      el.libraryViewDropzone.addEventListener('click', (e) => {
-        if (Date.now() - State.lastSectionSwipeAt < 320) e.preventDefault();
-      });
-
       el.libraryView.addEventListener('touchstart', (e) => {
         libSwipeTracking = false;
         libSwipeAxis = null;
@@ -7536,16 +7395,9 @@ ${spineItems.join('\n')}
       });
       el.libraryView.addEventListener('dragover', (e) => {
         e.preventDefault();
-        el.libraryViewDropzone.style.borderColor = 'var(--accent)';
-      });
-      el.libraryView.addEventListener('dragleave', (e) => {
-        if (e.target === el.libraryView) {
-          el.libraryViewDropzone.style.borderColor = 'var(--border-color)';
-        }
       });
       el.libraryView.addEventListener('drop', (e) => {
         e.preventDefault();
-        el.libraryViewDropzone.style.borderColor = 'var(--border-color)';
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
           handleFilesImport(e.dataTransfer.files, true);
         }
