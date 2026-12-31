@@ -1564,7 +1564,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.4.0';
+      const APP_VERSION = '1.4.1';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -2455,9 +2455,9 @@
           const editSig = this.getChapterEditSignature(book, chIdx);
           const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
 
-          const compiledRules = Array.isArray(compiledRulesOpt)
-            ? compiledRulesOpt
-            : compileRules(getEffectiveRules(book));
+          const compiledRules = typeof compiledRulesOpt === 'function'
+            ? compiledRulesOpt()
+            : (Array.isArray(compiledRulesOpt) ? compiledRulesOpt : compileRules(getEffectiveRules(book)));
           const edits = book.paragraphEdits;
           let totalHits = 0;
           const paras = Array.isArray(ch.paragraphs) ? ch.paragraphs : [];
@@ -2528,16 +2528,20 @@
             this.bgTimer = null;
           }
 
-          const compiledRules = Array.isArray(compiledRulesOpt)
+          let compiledRules = Array.isArray(compiledRulesOpt) ? compiledRulesOpt : null;
+          const getCompiledRules = typeof compiledRulesOpt === 'function'
             ? compiledRulesOpt
-            : compileRules(getEffectiveRules(book));
+            : () => {
+              if (!compiledRules) compiledRules = compileRules(getEffectiveRules(book));
+              return compiledRules;
+            };
           const total = getBookChapterCount(book);
           const targets = [chIdx + 1, chIdx + 2].filter((idx) => idx >= 0 && idx < total);
           this.protectedKeys = new Set([`${book.id}:${chIdx}`, ...targets.map((t) => `${book.id}:${t}`)]);
           this.windowStatus = { bookId: book.id, current: chIdx, precached: [] };
 
-          // 1. Immediately load & process current chapter N
-          const currentEntry = await this.processChapterAsync(book, chIdx, compiledRules);
+          // 1. Immediately load & process current chapter N (0 compileRules calls on cache hit!)
+          const currentEntry = await this.processChapterAsync(book, chIdx, getCompiledRules);
 
           // 2. Schedule background lazy load + process for N+1 and N+2
           if (targets.length) {
@@ -2545,7 +2549,7 @@
               const done = [];
               for (const t of targets) {
                 if (this.windowStatus.bookId !== book.id || this.windowStatus.current !== chIdx) return;
-                await this.processChapterAsync(book, t, compiledRules);
+                await this.processChapterAsync(book, t, getCompiledRules);
                 done.push(t);
               }
               if (this.windowStatus.bookId !== book.id || this.windowStatus.current !== chIdx) return;
@@ -3651,9 +3655,13 @@ ${spineItems.join('\n')}
         State.editingParagraphIdx = null;
         hideSelectionPill();
 
-        // Header metadata
+        // Header metadata (lazy rule compilation — 0 compiles when chapter & index window are already cached!)
         const effectiveRules = getEffectiveRules(book);
-        const compiledRules = compileRules(effectiveRules);
+        let lazyCompiledRules = null;
+        const getCompiledRules = () => {
+          if (!lazyCompiledRules) lazyCompiledRules = compileRules(effectiveRules);
+          return lazyCompiledRules;
+        };
         el.headerBookTitle.textContent = book.title;
         el.headerFormatBadge.textContent = book.format === 'demo' ? 'DEMO' : book.format.toUpperCase();
         const activeRulesCount = effectiveRules.filter((r) => r.enabled).length;
@@ -3673,11 +3681,18 @@ ${spineItems.join('\n')}
         } else {
           el.chapterCounterPill.textContent = `Chapter ${chIdx + 1} of ${total}`;
         }
-        const chTitleProcessed = applyRulesToString(ch.title, null, false, compiledRules).text;
+
+        // Reset chapter drawer window around active chapter N & reuse incremental label cache
+        const win = getChapterIndexWindow(book, chIdx);
+        State.chaptersWindow = { bookId: book.id, start: win.start, end: win.end };
+        const scopedLabels = getScopedChapterLabels(book, win.start, win.end, chIdx, getCompiledRules);
+        const chTitleProcessed = (scopedLabels.rawRuled && scopedLabels.rawRuled.has(chIdx))
+          ? scopedLabels.rawRuled.get(chIdx)
+          : applyRulesToString(ch.title, null, false, getCompiledRules()).text;
         el.chapterTitle.textContent = chTitleProcessed;
 
         // Bottom nav controls (end-of-chapter bar + floating double-tap bar)
-        const currentChLabel = formatChapterLabel(ch, chIdx, chTitleProcessed, 0, book);
+        const currentChLabel = scopedLabels.list.get(chIdx) || formatChapterLabel(ch, chIdx, chTitleProcessed, 0, book);
         el.bottomChapterTitle.textContent = currentChLabel;
         el.quickNavChapterTitle.textContent = currentChLabel;
         const canPrev = findStepChapterIndex(book, chIdx, -1) !== null;
@@ -3687,10 +3702,7 @@ ${spineItems.join('\n')}
         el.btnQnavPrev.disabled = !canPrev;
         el.btnQnavNext.disabled = !canNext;
 
-        // Reset chapter drawer window around active chapter N
-        const win = getChapterIndexWindow(book, chIdx);
-        State.chaptersWindow = { bookId: book.id, start: win.start, end: win.end };
-        renderQuickJump(book, chIdx, compiledRules);
+        renderQuickJump(book, chIdx, getCompiledRules, scopedLabels);
 
         // Run lazy sliding-window engine: load N immediately, N+1 & N+2 in background
         updateWindowStatusUI({ current: chIdx, precached: [] });
@@ -3703,7 +3715,7 @@ ${spineItems.join('\n')}
               updateChapterReadyBadges(book, st);
             }
           }
-        }, compiledRules);
+        }, getCompiledRules);
         if (seq !== activeRenderSeq || State.activeBook !== book) return;
 
         if (entry.totalHits > 0) {
@@ -3718,7 +3730,7 @@ ${spineItems.join('\n')}
         // Lazily rebuild closed drawers on open
         const chaptersOpen = !el.drawerChaptersWrap.classList.contains('hidden');
         if (chaptersOpen && !el.panelChapters.classList.contains('hidden')) {
-          renderChaptersList(compiledRules);
+          renderChaptersList(getCompiledRules);
         } else {
           State.chaptersDrawerDirty = true;
         }
@@ -4154,24 +4166,51 @@ ${spineItems.join('\n')}
       }
 
       const ChapterLabelsCache = new WeakMap();
+      const MAX_LABEL_CACHE_PER_BOOK = 400;
 
       function getScopedChapterLabels(book, startIdx, endIdx, anchorIdx, compiledRulesOpt) {
         const metaList = getBookChapterMetaList(book);
         const total = metaList.length;
-        if (!total) return { quick: new Map(), list: new Map(), ruleStart: 0, ruleEnd: -1 };
+        if (!total) return { quick: new Map(), list: new Map(), rawRuled: new Map(), ruleStart: 0, ruleEnd: -1 };
         const ruleWin = getChapterIndexWindow(book, anchorIdx, CHAPTER_INDEX_BEFORE, CHAPTER_INDEX_AFTER);
         const s = Math.max(0, Math.min(startIdx, total - 1));
         const e = Math.max(s, Math.min(endIdx, total - 1));
-        const sig = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}:${total}:${ruleWin.ruleStart}:${ruleWin.ruleEnd}:${s}:${e}:${(metaList[0] && metaList[0].title) || ''}:${(metaList[total - 1] && metaList[total - 1].title) || ''}`;
-        const hit = ChapterLabelsCache.get(book);
-        if (hit && hit.sig === sig) return hit.data;
+        const ruleVer = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
+        const firstTitle = (metaList[0] && metaList[0].title) || '';
+        const lastTitle = (metaList[total - 1] && metaList[total - 1].title) || '';
 
-        const compiledRules = Array.isArray(compiledRulesOpt)
-          ? compiledRulesOpt
-          : compileRules(getEffectiveRules(book));
+        let bookCache = ChapterLabelsCache.get(book);
+        if (
+          !bookCache ||
+          bookCache.ruleVer !== ruleVer ||
+          bookCache.total !== total ||
+          bookCache.firstTitle !== firstTitle ||
+          bookCache.lastTitle !== lastTitle
+        ) {
+          bookCache = {
+            ruleVer,
+            total,
+            firstTitle,
+            lastTitle,
+            labelsByIdx: new Map(),
+            compiledRules: null
+          };
+          ChapterLabelsCache.set(book, bookCache);
+        }
+
+        const ensureCompiledRules = () => {
+          if (typeof compiledRulesOpt === 'function') return compiledRulesOpt();
+          if (Array.isArray(compiledRulesOpt)) return compiledRulesOpt;
+          if (!bookCache.compiledRules) bookCache.compiledRules = compileRules(getEffectiveRules(book));
+          return bookCache.compiledRules;
+        };
+
         const meta = getBookChapterMeta(book).items;
         const quick = new Map();
         const list = new Map();
+        const rawRuled = new Map();
+        const labelsByIdx = bookCache.labelsByIdx;
+
         for (let idx = s; idx <= e; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume') {
@@ -4180,23 +4219,61 @@ ${spineItems.join('\n')}
             continue;
           }
           const c = metaList[idx] || { title: `Chapter ${idx + 1}` };
+          const rawTitle = c.title || '';
           // Only apply word rules to chapter titles inside [N-20 .. N+30] around current chapter N!
           const inRuleScope = idx >= ruleWin.ruleStart && idx <= ruleWin.ruleEnd;
-          const processed = inRuleScope
-            ? applyRulesToString(c.title || '', null, false, compiledRules).text
-            : (c.title || '');
-          quick.set(idx, formatChapterLabel(c, idx, processed, 72, book));
-          list.set(idx, formatChapterLabel(c, idx, processed, 0, book));
+
+          let cached = labelsByIdx.get(idx);
+          if (!cached || cached.rawTitle !== rawTitle) {
+            cached = {
+              rawTitle,
+              ruledTitle: null,
+              ruledQuick: null,
+              ruledList: null,
+              plainQuick: null,
+              plainList: null
+            };
+          }
+
+          if (inRuleScope) {
+            if (cached.ruledQuick === null || cached.ruledList === null) {
+              const processed = applyRulesToString(rawTitle, null, false, ensureCompiledRules()).text;
+              cached.ruledTitle = processed;
+              cached.ruledQuick = formatChapterLabel(c, idx, processed, 72, book);
+              cached.ruledList = formatChapterLabel(c, idx, processed, 0, book);
+            }
+            quick.set(idx, cached.ruledQuick);
+            list.set(idx, cached.ruledList);
+            rawRuled.set(idx, cached.ruledTitle);
+          } else {
+            if (cached.plainQuick === null || cached.plainList === null) {
+              cached.plainQuick = formatChapterLabel(c, idx, rawTitle, 72, book);
+              cached.plainList = formatChapterLabel(c, idx, rawTitle, 0, book);
+            }
+            quick.set(idx, cached.plainQuick);
+            list.set(idx, cached.plainList);
+          }
+
+          if (labelsByIdx.has(idx)) labelsByIdx.delete(idx);
+          labelsByIdx.set(idx, cached);
         }
-        const data = { quick, list, ruleStart: ruleWin.ruleStart, ruleEnd: ruleWin.ruleEnd };
-        ChapterLabelsCache.set(book, { sig, data });
-        return data;
+
+        // Keep per-book cache bounded
+        while (labelsByIdx.size > MAX_LABEL_CACHE_PER_BOOK) {
+          const oldest = labelsByIdx.keys().next().value;
+          if (oldest === undefined) break;
+          labelsByIdx.delete(oldest);
+        }
+
+        return { quick, list, rawRuled, ruleStart: ruleWin.ruleStart, ruleEnd: ruleWin.ruleEnd };
       }
 
-      function renderQuickJump(book, chIdx, compiledRulesOpt) {
+      function renderQuickJump(book, chIdx, compiledRulesOpt, precomputedLabelsOpt) {
         const meta = getBookChapterMeta(book).items;
         const win = getChapterIndexWindow(book, chIdx);
-        const labels = getScopedChapterLabels(book, win.start, win.end, chIdx, compiledRulesOpt).quick;
+        const labels = (precomputedLabelsOpt && precomputedLabelsOpt.quick)
+          ? precomputedLabelsOpt.quick
+          : getScopedChapterLabels(book, win.start, win.end, chIdx, compiledRulesOpt).quick;
         const selects = [el.chapterQuickJump, el.qnavChapterSelect].filter(Boolean);
         if (!selects.length) return;
 
