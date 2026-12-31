@@ -1306,11 +1306,11 @@
       <div id="sections-status-msg" class="hidden text-[11px]" style="color: #ef4444;"></div>
       <div id="sections-manage-list" class="flex flex-col gap-2"></div>
       <label class="flex items-center justify-between gap-2 pt-2 border-t bdr text-xs cursor-pointer select-none">
-        <span>Show "All" tab</span>
+        <span>Show "All" tab when empty</span>
         <input id="toggle-show-all-tab" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
       </label>
       <p class="text-[11px] muted leading-snug">
-        The first section opens on launch. Swipe the library grid left or right to switch sections. Deleting a section keeps all its novels safe.
+        The first section opens on launch. Swipe the library grid left or right to switch sections. Default "All" stays visible whenever unfiled novels exist or no custom sections remain.
       </p>
     </div>
   </div>
@@ -1385,7 +1385,7 @@
         <label id="wrap-rename-section" class="flex flex-col gap-1 text-xs font-medium muted">
           <span>Section</span>
           <select id="select-rename-section" class="w-full px-3 py-2 rounded-xl border bdr surface text-sm outline-none" style="color: var(--text-main)">
-            <option value="">None (All)</option>
+            <option value="">All (Default)</option>
           </select>
         </label>
       </div>
@@ -1514,7 +1514,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.3.1';
+      const APP_VERSION = '1.3.2';
       // Keep legacy storage keys so existing IndexedDB libraries and preferences stay intact
       const DB_NAME = 'NovelLiveDB_v1';
       const STORE_BOOKS = 'books';
@@ -4579,13 +4579,13 @@ ${spineItems.join('\n')}
       function getEffectiveSectionTabs() {
         const validIds = getValidSectionIdSet();
         const counts = new Map();
-        let hasUnassigned = false;
+        let unassignedCount = 0;
         for (const b of State.books) {
           const sid = (typeof b.sectionId === 'string' && b.sectionId) ? b.sectionId : null;
           if (sid && validIds.has(sid)) {
             counts.set(sid, (counts.get(sid) || 0) + 1);
           } else {
-            hasUnassigned = true;
+            unassignedCount += 1;
           }
         }
         const tabs = State.sections.map((s) => ({
@@ -4594,11 +4594,11 @@ ${spineItems.join('\n')}
           count: counts.get(s.id) || 0,
           isAll: false
         }));
-        if (State.showAllTab || State.sections.length === 0 || hasUnassigned) {
+        if (State.showAllTab || State.sections.length === 0 || unassignedCount > 0) {
           tabs.push({
             id: ALL_SECTION_ID,
             name: 'All',
-            count: State.books.length,
+            count: unassignedCount,
             isAll: true
           });
         }
@@ -4909,7 +4909,7 @@ ${spineItems.join('\n')}
         const validIds = getValidSectionIdSet();
         const curSid = (typeof book.sectionId === 'string' && validIds.has(book.sectionId)) ? book.sectionId : null;
 
-        const choices = [{ id: null, name: 'None (All / Unfiled)' }].concat(
+        const choices = [{ id: null, name: 'All (Default)' }].concat(
           State.sections.map((s) => ({ id: s.id, name: s.name }))
         );
 
@@ -4932,7 +4932,7 @@ ${spineItems.join('\n')}
             closeMoveSectionModal();
             ensureValidActiveSection(false);
             renderLibraryView();
-            showToast(ch.id ? `Moved to "${ch.name}"` : 'Moved to All (Unfiled)');
+            showToast(ch.id ? `Moved to "${ch.name}"` : 'Moved to All (Default)');
           });
           el.moveSectionList.appendChild(btn);
         }
@@ -4959,7 +4959,7 @@ ${spineItems.join('\n')}
           el.selectRenameSection.innerHTML = '';
           const noneOpt = document.createElement('option');
           noneOpt.value = '';
-          noneOpt.textContent = 'None (All)';
+          noneOpt.textContent = 'All (Default)';
           el.selectRenameSection.appendChild(noneOpt);
           for (const sec of State.sections) {
             const opt = document.createElement('option');
@@ -4982,11 +4982,11 @@ ${spineItems.join('\n')}
       function getFilteredSortedBooks() {
         const q = (State.libraryQuery || '').trim().toLowerCase();
         let list = State.books.slice();
-        if (State.activeSectionId && State.activeSectionId !== ALL_SECTION_ID) {
-          const validIds = getValidSectionIdSet();
-          if (validIds.has(State.activeSectionId)) {
-            list = list.filter((b) => b.sectionId === State.activeSectionId);
-          }
+        const validIds = getValidSectionIdSet();
+        if (State.activeSectionId === ALL_SECTION_ID) {
+          list = list.filter((b) => !b.sectionId || !validIds.has(b.sectionId));
+        } else if (State.activeSectionId && validIds.has(State.activeSectionId)) {
+          list = list.filter((b) => b.sectionId === State.activeSectionId);
         }
         if (q) {
           list = list.filter((b) =>
@@ -5034,7 +5034,9 @@ ${spineItems.join('\n')}
           if (State.libraryQuery) {
             empty.textContent = activeSec
               ? `No novels match your search in "${activeSec.name}".`
-              : 'No novels match your search.';
+              : (State.activeSectionId === ALL_SECTION_ID && State.sections.length > 0
+                ? 'No unfiled novels match your search in "All".'
+                : 'No novels match your search.');
           } else if (activeSec) {
             const titleLine = document.createElement('div');
             titleLine.className = 'font-medium';
@@ -5043,6 +5045,15 @@ ${spineItems.join('\n')}
             const hintLine = document.createElement('div');
             hintLine.className = 'text-xs muted mt-1';
             hintLine.textContent = 'Tap ⋮ on any cover to move one here, or import a file while on this tab.';
+            empty.append(titleLine, hintLine);
+          } else if (State.activeSectionId === ALL_SECTION_ID && State.books.length > 0) {
+            const titleLine = document.createElement('div');
+            titleLine.className = 'font-medium';
+            titleLine.style.color = 'var(--text-main)';
+            titleLine.textContent = 'No unfiled novels in "All"';
+            const hintLine = document.createElement('div');
+            hintLine.className = 'text-xs muted mt-1';
+            hintLine.textContent = 'Every novel is organized in your sections. Deleted sections return their novels here.';
             empty.append(titleLine, hintLine);
           } else {
             empty.textContent = 'Your library is empty. Tap + Import to add an .EPUB or .TXT novel.';
