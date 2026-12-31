@@ -20,7 +20,7 @@ Everything runs locally in your browser with minimal RAM usage. **No accounts. N
 - **Bookshelf-first launch:** Opens straight to a clean portrait-cover grid (**3 columns on iPhone**, up to **6 columns on desktop**).
 - **Search & sort:** Filter novels by **title, author, or genre**; sort by **Recent**, **A–Z**, **Progress**, or **Chapters**.
 - **At-a-glance badges:** Top-right remaining chapters badge (or green **`DONE`** when finished), optional **`FULL`** tag for completed novels, and a bottom progress strip showing **`current / total`** chapters.
-- **Quick actions menu (`⋮`):** Continue/Start Reading, Novel Details, Change Cover, Edit Info, or Remove Novel.
+- **Quick actions menu (`⋮`):** Continue/Start Reading, Novel Details, **Update EPUB / TXT**, Change Cover, Edit Info, or Remove Novel.
 - **Multi-file import:** Tap **Import** or drag and drop one or more `.epub` / `.txt` files right onto the Library page.
 - **Quick resume pill:** Jump straight back into your last-read chapter with one tap.
 
@@ -29,9 +29,9 @@ Everything runs locally in your browser with minimal RAM usage. **No accounts. N
 - Displays **centered cover art** (tap to change), title, author, multi-genre tags, status (`Ongoing` / `Completed` / `Hiatus`), chapter count, and format badge.
 - **Three underline tabs:**
   - **`Info`** — reading progress bar, editable **description / synopsis**, and quick stats (Chapters, Word Rules, Edited Paras).
-  - **`Chapters`** — scrollable chapter list marking `CURRENT` and `READ`; tap any chapter to jump straight into reading.
+  - **`Chapters`** — scrollable chapter list marking `CURRENT` and `READ`, plus **`Update / Append Chapters (.epub / .txt)`**; tap any chapter to jump straight into reading.
   - **`Rules`** — preview of both **`THIS NOVEL`** and **`ALL NOVELS`** rules active on that book.
-- **Sticky bottom action bar** (iPhone safe-area aware): **`Cover`** · **`Read` / `Continue Reading`** · **`Edit Info`**.
+- **Sticky bottom action bar** (iPhone safe-area aware): **`Cover`** · **`Read` / `Continue Reading`** · **`Update`** · **`Edit Info`**.
 - **Edit Novel Info modal:** Edit title, author, genre, status, and description/synopsis anytime.
 
 ### Automatic EPUB Covers & Custom Cover Picker
@@ -47,6 +47,18 @@ Everything runs locally in your browser with minimal RAM usage. **No accounts. N
   - **Upload Image** — pick any photo from your phone or PC (auto-resized on-device via `<canvas>` to max `360×540` JPEG for low RAM and fast offline loading)
   - **Optional solid color swatches** — 6 muted reading-friendly presets
   - **Use EPUB Cover** — restore the original embedded cover with one tap
+
+### Update & Append Chapters (Without Losing Progress or Rules)
+- **Two smart update modes** (via Library **`⋮` → Update EPUB / TXT**, Novel Detail **`Update`**, or importing a duplicate title):
+  - **Replace & Sync (Full File):** Replace a 10-chapter book with a 15-chapter version while keeping your **reading spot**, **`This Novel Only`** & **`All Novels`** rules, paragraph edits/deletions, cover, and metadata.
+  - **Append New Chapters (Partial File):** Download only **Ch 11–15** and append them directly onto **Ch 1–10** without touching earlier chapters.
+- **Chapter-fingerprint matching:** Matches chapters by title + opening paragraph text to remap reading progress and paragraph edits if a Prologue/Intro shifted chapter numbers, and skips overlapping duplicates automatically (e.g., downloading Ch 9–15 onto Ch 1–10 only adds Ch 11–15).
+- **Copy Rules from Book:** Copy another novel's `This Novel Only` rules into the current novel from the Rules drawer (duplicates skipped).
+
+### Quick Double-Tap Chapter Navigation & Chapter Titles
+- **Double-tap anywhere on the reading screen** (touch on iPhone/Android or mouse double-click on PC) to slide up a floating bottom bar with **`← Previous`**, **`Jump`**, **`Next →`**, and the **current chapter name**.
+- **Auto-hides after 3 seconds** (pauses while interacting with the bar or `Jump` picker; double-tap again to dismiss immediately; ignores buttons, links, active text selections, and **Edit Paragraphs** mode).
+- **Chapter names everywhere:** Both the **`Jump` index dropdown** and the **bottom navigation bars** show clean **`Ch X — Chapter Name`** labels (with active word rules applied and duplicate `"Chapter X:"` prefixes removed).
 
 ### Exact Reading Progress Save & Resume
 - Saves **chapter index**, **exact paragraph index**, and **scroll ratio** automatically while reading (debounced on scroll + immediate save on `visibilitychange`, `pagehide`, switching novels, or opening Library — reliable on iOS Safari).

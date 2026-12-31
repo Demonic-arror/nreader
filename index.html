@@ -142,11 +142,30 @@
     body.modal-open #library-view,
     body.modal-open #detail-view,
     body.modal-open #reader-main,
-    body.modal-open #selection-pill {
+    body.modal-open #selection-pill,
+    body.modal-open #reader-quick-nav {
       pointer-events: none !important;
       user-select: none;
     }
-    #modal-typo-wrap .typo-card {
+
+    /* Floating double-tap chapter quick-navigation banner */
+    #reader-quick-nav {
+      transform: translateY(110%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    #reader-quick-nav.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #chapter-quick-jump,
+    #qnav-chapter-select {
+      max-width: min(44vw, 220px);
+    }
+    #modal-typo-wrap .typo-card,
+    #modal-update-wrap .update-card {
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
@@ -438,7 +457,7 @@
     <!-- Sticky Bottom Action Bar -->
     <div class="surface fixed bottom-0 left-0 right-0 z-30 border-t bdr"
       style="padding-bottom: env(safe-area-inset-bottom);">
-      <div class="max-w-2xl mx-auto grid grid-cols-[1fr_1.6fr_1fr] items-stretch h-14">
+      <div class="max-w-2xl mx-auto grid grid-cols-[1fr_1.5fr_1fr_1fr] items-stretch h-14">
         <button id="btn-detail-cover" type="button"
           class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium muted hover:opacity-90">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -451,6 +470,13 @@
           style="background-color: var(--accent)">
           <span id="detail-read-label" class="text-sm leading-tight">Read</span>
           <span id="detail-read-sub" class="text-[10px] opacity-90 leading-tight"></span>
+        </button>
+        <button id="btn-detail-update" type="button"
+          class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium muted hover:opacity-90">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Update</span>
         </button>
         <button id="btn-detail-edit-info" type="button"
           class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium muted hover:opacity-90">
@@ -499,25 +525,56 @@
       <article id="chapter-content" class="font-book"></article>
 
       <!-- Bottom Chapter Navigation -->
-      <div class="mt-12 pt-6 border-t bdr flex items-center justify-between gap-3">
-        <button id="btn-prev-chapter" type="button"
-          class="px-4 py-2.5 rounded-xl border bdr surface text-sm font-medium flex items-center gap-2 disabled:opacity-40">
+      <div class="mt-12 pt-4 border-t bdr flex flex-col gap-3">
+        <div id="bottom-chapter-title" class="text-center text-xs sm:text-sm font-medium muted truncate px-2"></div>
+        <div class="flex items-center justify-between gap-2 sm:gap-3">
+          <button id="btn-prev-chapter" type="button"
+            class="px-3 sm:px-4 py-2.5 rounded-xl border bdr surface text-xs sm:text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-40">
+            <span>← Previous</span>
+          </button>
+
+          <div class="flex items-center gap-1.5 text-xs muted min-w-0">
+            <span class="hidden sm:inline shrink-0">Jump:</span>
+            <select id="chapter-quick-jump" aria-label="Jump to chapter"
+              class="surface border bdr rounded-lg px-2 py-1.5 text-xs sm:text-sm truncate min-w-0" style="color: var(--text-main)"></select>
+          </div>
+
+          <button id="btn-next-chapter" type="button"
+            class="px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-white flex items-center gap-1.5 shrink-0 disabled:opacity-40"
+            style="background-color: var(--accent)">
+            <span>Next →</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Double-Tap Floating Chapter Quick-Nav Bar (auto-hides after 3s) -->
+  <div id="reader-quick-nav" aria-hidden="true"
+    class="fixed bottom-0 left-0 right-0 z-40 surface border-t bdr shadow-2xl px-3 sm:px-6 pt-2.5"
+    style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
+    <div class="max-w-2xl mx-auto flex flex-col gap-2">
+      <div id="quick-nav-chapter-title" class="text-center text-xs sm:text-sm font-semibold truncate px-2"></div>
+      <div class="flex items-center justify-between gap-2 sm:gap-3">
+        <button id="btn-qnav-prev" type="button"
+          class="px-3 sm:px-4 py-2 rounded-xl border bdr subtle text-xs sm:text-sm font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-40">
           <span>← Previous</span>
         </button>
 
-        <div class="flex items-center gap-2 text-xs muted">
-          <span>Jump:</span>
-          <select id="chapter-quick-jump" class="surface border bdr rounded-lg px-2 py-1.5 text-xs sm:text-sm" style="color: var(--text-main)"></select>
+        <div class="flex items-center gap-1.5 text-xs muted min-w-0">
+          <span class="hidden sm:inline shrink-0">Jump:</span>
+          <select id="qnav-chapter-select" aria-label="Quick jump to chapter"
+            class="surface border bdr rounded-lg px-2 py-1.5 text-xs sm:text-sm truncate min-w-0" style="color: var(--text-main)"></select>
         </div>
 
-        <button id="btn-next-chapter" type="button"
-          class="px-4 py-2.5 rounded-xl text-sm font-medium text-white flex items-center gap-2 disabled:opacity-40"
+        <button id="btn-qnav-next" type="button"
+          class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-white flex items-center gap-1.5 shrink-0 disabled:opacity-40"
           style="background-color: var(--accent)">
           <span>Next →</span>
         </button>
       </div>
     </div>
-  </main>
+  </div>
 
   <!-- Bottom-Docked Selection Action Bar (avoids iOS native menu overlap) -->
   <div id="selection-pill" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-40 shadow-xl rounded-full border bdr surface px-2.5 py-1.5 flex items-center gap-1.5 max-w-[92vw]">
@@ -635,9 +692,15 @@
 
       <!-- Active Rules List -->
       <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between text-xs muted">
-          <span id="rules-summary-label">0 rules</span>
-          <span id="para-edits-summary-label">0 edited paragraphs</span>
+        <div class="flex items-center justify-between gap-2 text-xs muted">
+          <div class="flex items-center gap-2 min-w-0 truncate">
+            <span id="rules-summary-label">0 rules</span>
+            <span aria-hidden="true">•</span>
+            <span id="para-edits-summary-label">0 edited</span>
+          </div>
+          <button id="btn-open-copy-rules" type="button"
+            class="hidden px-2 py-1 rounded-lg border bdr surface text-[11px] font-semibold shrink-0 hover:opacity-90"
+            style="color: var(--accent)">Copy from Book</button>
         </div>
         <div id="rules-list" class="flex flex-col gap-2"></div>
       </div>
@@ -873,6 +936,69 @@
         <button id="btn-cancel-cover" type="button" class="px-3.5 py-1.5 rounded-lg border bdr surface text-xs font-medium">Cancel</button>
         <button id="btn-save-cover" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white" style="background-color: var(--accent)">Save Cover</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input for in-place Update / Append EPUB or TXT -->
+  <input id="update-book-file-input" type="file" accept=".epub,.txt,application/epub+zip,text/plain" class="hidden" />
+
+  <!-- Modal: Update Book (Full Replace or Partial Append) -->
+  <div id="modal-update-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="modal-update-backdrop" class="drawer-backdrop fixed inset-0"></div>
+    <div class="update-card surface relative z-10 w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="modal-update-title" class="font-semibold text-base">Update Book</h3>
+        <button id="btn-close-update" type="button" class="p-1.5 rounded-lg subtle muted" aria-label="Close">✕</button>
+      </div>
+      <div id="modal-update-subtitle" class="text-xs muted leading-relaxed"></div>
+
+      <div class="flex flex-col gap-2">
+        <button id="btn-update-mode-replace" type="button"
+          class="w-full text-left p-3 rounded-xl border bdr surface flex flex-col gap-1 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-semibold">Replace & Sync (Full File)</span>
+            <span id="badge-update-replace" class="hidden text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full text-white" style="background-color: var(--accent)">Suggested</span>
+          </div>
+          <span id="desc-update-replace" class="text-[11px] muted leading-snug"></span>
+        </button>
+
+        <button id="btn-update-mode-append" type="button"
+          class="w-full text-left p-3 rounded-xl border bdr surface flex flex-col gap-1 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-semibold">Append New Chapters (Partial File)</span>
+            <span id="badge-update-append" class="hidden text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full text-white" style="background-color: var(--accent)">Suggested</span>
+          </div>
+          <span id="desc-update-append" class="text-[11px] muted leading-snug"></span>
+        </button>
+
+        <button id="btn-update-mode-separate" type="button"
+          class="hidden w-full text-left p-3 rounded-xl border bdr surface flex flex-col gap-0.5 transition">
+          <span class="text-xs sm:text-sm font-semibold">Add as Separate Copy</span>
+          <span class="text-[11px] muted">Keep the existing novel untouched and add this file as a new book.</span>
+        </button>
+      </div>
+
+      <div class="p-2.5 rounded-xl subtle text-[11px] muted leading-relaxed">
+        Your <strong>This Novel Only</strong> rules, <strong>All Novels</strong> rules, reading spot, edited/deleted paragraphs, cover, and metadata stay safe when updating.
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1 border-t bdr">
+        <button id="btn-cancel-update" type="button" class="px-3.5 py-1.5 rounded-lg border bdr surface text-xs font-medium">Cancel</button>
+        <button id="btn-apply-update" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white" style="background-color: var(--accent)">Apply Update</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Copy Rules from Another Book -->
+  <div id="modal-copy-rules-wrap" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="modal-copy-rules-backdrop" class="drawer-backdrop fixed inset-0"></div>
+    <div class="surface relative z-10 w-full max-w-sm max-h-[82dvh] overflow-y-auto rounded-2xl border bdr shadow-2xl p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-base">Copy Rules from Book</h3>
+        <button id="btn-close-copy-rules" type="button" class="p-1.5 rounded-lg subtle muted" aria-label="Close">✕</button>
+      </div>
+      <p class="text-xs muted">Select a novel to copy its <strong>This Novel Only</strong> rules into the current book (duplicates are skipped).</p>
+      <div id="copy-rules-book-list" class="flex flex-col gap-2"></div>
     </div>
   </div>
 
@@ -1777,7 +1903,8 @@
         }
 
         // Case A: Original EPUB — preserve exact structure, cover, styles, and small size
-        if (book.format === 'epub' && book.rawEpubBuffer) {
+        // (If chapters were appended from a partial file, fall through to Case B so all chapters export cleanly.)
+        if (book.format === 'epub' && book.rawEpubBuffer && !book.hasAppendedChapters) {
           const zip = await JSZip.loadAsync(book.rawEpubBuffer);
           for (const ch of book.chapters) {
             if (!ch.href) continue;
@@ -1955,7 +2082,19 @@ ${spineItems.join('\n')}
         scrollSaveTimer: null,
         isRestoringScroll: false,
         coverEditingBookId: null,
-        coverDraft: { type: 'none' }
+        coverDraft: { type: 'none' },
+        quickNavTimer: null,
+        quickNavPaused: false,
+        lastReaderTapTime: 0,
+        lastReaderTapX: 0,
+        lastReaderTapY: 0,
+        lastTouchToggleAt: 0,
+        updateTargetBookId: null,
+        updateIncomingBook: null,
+        updateAnalysis: null,
+        updateMode: 'replace',
+        updateFromImport: false,
+        updateStayInLibrary: false
       };
 
       const el = {
@@ -1983,6 +2122,7 @@ ${spineItems.join('\n')}
         btnDetailRead: document.getElementById('btn-detail-read'),
         detailReadLabel: document.getElementById('detail-read-label'),
         detailReadSub: document.getElementById('detail-read-sub'),
+        btnDetailUpdate: document.getElementById('btn-detail-update'),
         btnDetailEditInfo: document.getElementById('btn-detail-edit-info'),
         libraryCardMenu: document.getElementById('library-card-menu'),
         btnOpenLibraryView: document.getElementById('btn-open-library-view'),
@@ -2027,9 +2167,35 @@ ${spineItems.join('\n')}
         chapterContent: document.getElementById('chapter-content'),
         onboardingTip: document.getElementById('onboarding-tip'),
         btnDismissTip: document.getElementById('btn-dismiss-tip'),
+        bottomChapterTitle: document.getElementById('bottom-chapter-title'),
         btnPrevChapter: document.getElementById('btn-prev-chapter'),
         btnNextChapter: document.getElementById('btn-next-chapter'),
         chapterQuickJump: document.getElementById('chapter-quick-jump'),
+        readerQuickNav: document.getElementById('reader-quick-nav'),
+        quickNavChapterTitle: document.getElementById('quick-nav-chapter-title'),
+        btnQnavPrev: document.getElementById('btn-qnav-prev'),
+        btnQnavNext: document.getElementById('btn-qnav-next'),
+        qnavChapterSelect: document.getElementById('qnav-chapter-select'),
+        btnOpenCopyRules: document.getElementById('btn-open-copy-rules'),
+        updateBookFileInput: document.getElementById('update-book-file-input'),
+        modalUpdateWrap: document.getElementById('modal-update-wrap'),
+        modalUpdateBackdrop: document.getElementById('modal-update-backdrop'),
+        modalUpdateTitle: document.getElementById('modal-update-title'),
+        modalUpdateSubtitle: document.getElementById('modal-update-subtitle'),
+        btnCloseUpdate: document.getElementById('btn-close-update'),
+        btnCancelUpdate: document.getElementById('btn-cancel-update'),
+        btnApplyUpdate: document.getElementById('btn-apply-update'),
+        btnUpdateModeReplace: document.getElementById('btn-update-mode-replace'),
+        btnUpdateModeAppend: document.getElementById('btn-update-mode-append'),
+        btnUpdateModeSeparate: document.getElementById('btn-update-mode-separate'),
+        badgeUpdateReplace: document.getElementById('badge-update-replace'),
+        badgeUpdateAppend: document.getElementById('badge-update-append'),
+        descUpdateReplace: document.getElementById('desc-update-replace'),
+        descUpdateAppend: document.getElementById('desc-update-append'),
+        modalCopyRulesWrap: document.getElementById('modal-copy-rules-wrap'),
+        modalCopyRulesBackdrop: document.getElementById('modal-copy-rules-backdrop'),
+        btnCloseCopyRules: document.getElementById('btn-close-copy-rules'),
+        copyRulesBookList: document.getElementById('copy-rules-book-list'),
 
         selectionPill: document.getElementById('selection-pill'),
         selectionWordPreview: document.getElementById('selection-word-preview'),
@@ -2291,9 +2457,14 @@ ${spineItems.join('\n')}
         // Render paragraphs
         renderParagraphs(entry);
 
-        // Bottom nav controls
+        // Bottom nav controls (end-of-chapter bar + floating double-tap bar)
+        const currentChLabel = formatChapterLabel(ch, chIdx, chTitleProcessed, 0);
+        el.bottomChapterTitle.textContent = currentChLabel;
+        el.quickNavChapterTitle.textContent = currentChLabel;
         el.btnPrevChapter.disabled = chIdx <= 0;
         el.btnNextChapter.disabled = chIdx >= book.chapters.length - 1;
+        el.btnQnavPrev.disabled = chIdx <= 0;
+        el.btnQnavNext.disabled = chIdx >= book.chapters.length - 1;
         renderQuickJump(book, chIdx);
         renderChaptersList();
         renderRulesList();
@@ -2523,15 +2694,411 @@ ${spineItems.join('\n')}
         showToast('Paragraph restored to original');
       }
 
+      function formatChapterLabel(ch, idx, processedTitle, maxLen = 72) {
+        const num = idx + 1;
+        const raw = String(processedTitle != null ? processedTitle : (ch && ch.title) || '').replace(/\s+/g, ' ').trim();
+        if (!raw) return `Ch ${num}`;
+
+        // Strip redundant leading "Chapter 21:", "Ch. 21 -", etc. so label reads cleanly
+        const stripped = raw
+          .replace(/^(?:chapter|ch\.?)\s*\d+(?:\s*[:.\-–—]\s*|\s+)/i, '')
+          .trim();
+
+        let label;
+        if (!stripped || /^(?:chapter|ch\.?)\s*\d+$/i.test(raw)) {
+          label = `Ch ${num}`;
+        } else if (stripped === raw && /^\s*(?:prologue|epilogue|interlude|extra|afterword|preface|volume|part)\b/i.test(raw)) {
+          label = `Ch ${num} — ${raw}`;
+        } else {
+          label = `Ch ${num} — ${stripped}`;
+        }
+        if (maxLen > 0 && label.length > maxLen) {
+          return label.slice(0, maxLen - 1).trimEnd() + '…';
+        }
+        return label;
+      }
+
       function renderQuickJump(book, chIdx) {
-        el.chapterQuickJump.innerHTML = '';
+        const effectiveRules = getEffectiveRules(book);
+        const selects = [el.chapterQuickJump, el.qnavChapterSelect].filter(Boolean);
+        for (const sel of selects) sel.innerHTML = '';
+
         book.chapters.forEach((c, idx) => {
-          const opt = document.createElement('option');
-          opt.value = String(idx);
-          opt.textContent = `Ch ${idx + 1}`;
-          if (idx === chIdx) opt.selected = true;
-          el.chapterQuickJump.appendChild(opt);
+          const processed = applyRulesToString(c.title || '', effectiveRules, false).text;
+          const label = formatChapterLabel(c, idx, processed, 72);
+          for (const sel of selects) {
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            opt.textContent = label;
+            if (idx === chIdx) opt.selected = true;
+            sel.appendChild(opt);
+          }
         });
+      }
+
+      /* =====================================================================
+         CHAPTER FINGERPRINTING & IN-PLACE UPDATE / PARTIAL APPEND ENGINE
+         ===================================================================== */
+      function normalizeMatchTitle(title) {
+        return String(title || '')
+          .replace(/\.(epub|txt)$/i, '')
+          .toLowerCase()
+          .replace(/^the\s+/i, '')
+          .replace(/[^\p{L}\p{N}]+/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function normalizeFingerprintText(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function getChapterFingerprint(ch) {
+        const titleNorm = normalizeFingerprintText(ch && ch.title);
+        const paras = (ch && Array.isArray(ch.paragraphs)) ? ch.paragraphs : [];
+        let lead = '';
+        for (let i = 0; i < paras.length && lead.length < 180; i++) {
+          const part = normalizeFingerprintText(paras[i]);
+          if (part) lead = lead ? `${lead} ${part}` : part;
+        }
+        const leadNorm = lead.slice(0, 180);
+        return {
+          titleNorm,
+          leadNorm,
+          combined: `${titleNorm}||${leadNorm}`
+        };
+      }
+
+      function analyzeBookUpdate(existingBook, incomingBook) {
+        const oldChs = Array.isArray(existingBook && existingBook.chapters) ? existingBook.chapters : [];
+        const newChs = Array.isArray(incomingBook && incomingBook.chapters) ? incomingBook.chapters : [];
+
+        const oldFps = oldChs.map(getChapterFingerprint);
+        const newFps = newChs.map(getChapterFingerprint);
+
+        // Count occurrences of titles so we only match by title alone when unique
+        const oldTitleCounts = new Map();
+        oldFps.forEach((fp) => {
+          if (fp.titleNorm) oldTitleCounts.set(fp.titleNorm, (oldTitleCounts.get(fp.titleNorm) || 0) + 1);
+        });
+        const newTitleCounts = new Map();
+        newFps.forEach((fp) => {
+          if (fp.titleNorm) newTitleCounts.set(fp.titleNorm, (newTitleCounts.get(fp.titleNorm) || 0) + 1);
+        });
+
+        const newByCombined = new Map();
+        const newByLead = new Map();
+        const newByUniqueTitle = new Map();
+        newFps.forEach((fp, idx) => {
+          if (fp.leadNorm.length >= 20 && !newByCombined.has(fp.combined)) newByCombined.set(fp.combined, idx);
+          if (fp.leadNorm.length >= 36 && !newByLead.has(fp.leadNorm)) newByLead.set(fp.leadNorm, idx);
+          if (fp.titleNorm && newTitleCounts.get(fp.titleNorm) === 1) newByUniqueTitle.set(fp.titleNorm, idx);
+        });
+
+        // Map each old chapter index -> matching new chapter index (for Replace & Sync)
+        const oldToNew = new Map();
+        const usedNew = new Set();
+        oldFps.forEach((fp, oldIdx) => {
+          let matchIdx = -1;
+          if (fp.leadNorm.length >= 20 && newByCombined.has(fp.combined)) {
+            matchIdx = newByCombined.get(fp.combined);
+          } else if (fp.leadNorm.length >= 36 && newByLead.has(fp.leadNorm)) {
+            matchIdx = newByLead.get(fp.leadNorm);
+          } else if (
+            fp.titleNorm &&
+            oldTitleCounts.get(fp.titleNorm) === 1 &&
+            newByUniqueTitle.has(fp.titleNorm)
+          ) {
+            matchIdx = newByUniqueTitle.get(fp.titleNorm);
+          }
+          if (matchIdx >= 0 && !usedNew.has(matchIdx)) {
+            oldToNew.set(oldIdx, matchIdx);
+            usedNew.add(matchIdx);
+          }
+        });
+
+        let shiftedCount = 0;
+        oldToNew.forEach((newIdx, oldIdx) => {
+          if (newIdx !== oldIdx) shiftedCount += 1;
+        });
+
+        const curOldIdx = Math.max(0, Math.min(oldChs.length - 1, (existingBook.progress && existingBook.progress.chapterIndex) || 0));
+        let remappedProgressIdx = 0;
+        if (newChs.length > 0) {
+          if (oldToNew.has(curOldIdx)) {
+            remappedProgressIdx = oldToNew.get(curOldIdx);
+          } else {
+            remappedProgressIdx = Math.min(curOldIdx, newChs.length - 1);
+          }
+        }
+
+        const editsKeys = Object.keys((existingBook && existingBook.paragraphEdits) || {});
+        let preservedEdits = 0;
+        for (const key of editsKeys) {
+          const oldCh = Number(key.split(':')[0]);
+          if (oldToNew.has(oldCh) || (oldCh >= 0 && oldCh < newChs.length)) preservedEdits += 1;
+        }
+
+        // Duplicate detection for Append New Chapters
+        const oldCombinedSet = new Set(oldFps.filter((fp) => fp.leadNorm.length >= 20).map((fp) => fp.combined));
+        const oldLeadSet = new Set(oldFps.filter((fp) => fp.leadNorm.length >= 36).map((fp) => fp.leadNorm));
+        const oldTitleSet = new Set(oldFps.filter((fp) => fp.titleNorm && oldTitleCounts.get(fp.titleNorm) === 1).map((fp) => fp.titleNorm));
+
+        const chaptersToAppend = [];
+        let skippedDuplicates = 0;
+        newChs.forEach((ch, idx) => {
+          const fp = newFps[idx];
+          const isDup = (
+            (fp.leadNorm.length >= 20 && oldCombinedSet.has(fp.combined)) ||
+            (fp.leadNorm.length >= 36 && oldLeadSet.has(fp.leadNorm)) ||
+            (fp.titleNorm && oldTitleCounts.get(fp.titleNorm) === 1 && newTitleCounts.get(fp.titleNorm) === 1 && oldTitleSet.has(fp.titleNorm) && !fp.leadNorm) ||
+            (oldToNew.size > 0 && usedNew.has(idx))
+          );
+          if (isDup) {
+            skippedDuplicates += 1;
+          } else {
+            chaptersToAppend.push(ch);
+          }
+        });
+
+        const firstMatchesExistingStart = oldToNew.get(0) === 0;
+        const modeSuggestion = (
+          (newChs.length < oldChs.length && chaptersToAppend.length > 0) ||
+          (!firstMatchesExistingStart && chaptersToAppend.length > 0 && oldToNew.size < Math.ceil(oldChs.length * 0.5))
+        ) ? 'append' : 'replace';
+
+        return {
+          modeSuggestion,
+          oldToNew,
+          oldCount: oldChs.length,
+          newCount: newChs.length,
+          curOldIdx,
+          remappedProgressIdx,
+          shiftedCount,
+          preservedEdits,
+          totalEdits: editsKeys.length,
+          chaptersToAppend,
+          skippedDuplicates,
+          appendTotalCount: oldChs.length + chaptersToAppend.length
+        };
+      }
+
+      function applyBookUpdate(existingBook, incomingBook, mode) {
+        const analysis = analyzeBookUpdate(existingBook, incomingBook);
+        const now = Date.now();
+        const updated = Object.assign({}, existingBook);
+
+        // Preserve user metadata & custom cover; only fill blanks from incoming file
+        if (normalizeCover(existingBook.cover).type === 'none' && normalizeCover(incomingBook.cover).type !== 'none') {
+          updated.cover = incomingBook.cover;
+          updated.coverAutoChecked = true;
+        }
+        if ((!existingBook.description || !existingBook.description.trim()) && incomingBook.description) {
+          updated.description = incomingBook.description;
+        }
+        if ((!existingBook.genre || !existingBook.genre.trim()) && incomingBook.genre) {
+          updated.genre = incomingBook.genre;
+        }
+        if ((!existingBook.author || existingBook.author === 'Unknown' || existingBook.author === 'Imported Text') && incomingBook.author) {
+          updated.author = incomingBook.author;
+        }
+
+        if (mode === 'append') {
+          const baseChs = (existingBook.chapters || []).map((c, idx) => Object.assign({}, c, { index: idx }));
+          const added = analysis.chaptersToAppend.map((c, i) => Object.assign({}, c, { index: baseChs.length + i }));
+          updated.chapters = baseChs.concat(added);
+          if (added.length > 0) {
+            updated.hasAppendedChapters = true;
+          }
+          // Existing progress, paragraphEdits, and rules stay 100% untouched
+          updated.progress = Object.assign({}, existingBook.progress || { chapterIndex: 0, scrollRatio: 0 });
+          updated.paragraphEdits = Object.assign({}, existingBook.paragraphEdits || {});
+          updated.rules = Array.isArray(existingBook.rules) ? existingBook.rules.slice() : [];
+          updated.updatedAt = now;
+          return { book: updated, analysis, addedCount: added.length };
+        }
+
+        // mode === 'replace'
+        const remappedEdits = {};
+        const oldEdits = existingBook.paragraphEdits || {};
+        for (const [key, val] of Object.entries(oldEdits)) {
+          const sep = key.indexOf(':');
+          if (sep === -1) continue;
+          const oldCh = Number(key.slice(0, sep));
+          const pIdx = key.slice(sep + 1);
+          let targetCh = analysis.oldToNew.has(oldCh) ? analysis.oldToNew.get(oldCh) : oldCh;
+          if (targetCh >= 0 && targetCh < incomingBook.chapters.length) {
+            remappedEdits[`${targetCh}:${pIdx}`] = val;
+          }
+        }
+
+        updated.chapters = incomingBook.chapters.map((c, idx) => Object.assign({}, c, { index: idx }));
+        updated.format = incomingBook.format || existingBook.format;
+        updated.rawEpubBuffer = incomingBook.format === 'epub' ? incomingBook.rawEpubBuffer : null;
+        updated.hasAppendedChapters = false;
+        updated.paragraphEdits = remappedEdits;
+        updated.rules = Array.isArray(existingBook.rules) ? existingBook.rules.slice() : [];
+        updated.progress = Object.assign({}, existingBook.progress || {}, {
+          chapterIndex: analysis.remappedProgressIdx,
+          updatedAt: now
+        });
+        updated.updatedAt = now;
+        return { book: updated, analysis, addedCount: Math.max(0, updated.chapters.length - analysis.oldCount) };
+      }
+
+      function triggerUpdateBookFilePicker(book) {
+        if (!book) return;
+        State.updateTargetBookId = book.id;
+        el.updateBookFileInput.value = '';
+        el.updateBookFileInput.click();
+      }
+
+      function selectUpdateMode(mode) {
+        State.updateMode = mode;
+        const buttons = [
+          [el.btnUpdateModeReplace, 'replace'],
+          [el.btnUpdateModeAppend, 'append'],
+          [el.btnUpdateModeSeparate, 'separate']
+        ];
+        for (const [btn, key] of buttons) {
+          if (!btn) continue;
+          const active = key === mode;
+          btn.style.borderColor = active ? 'var(--accent)' : 'var(--border-color)';
+          btn.style.backgroundColor = active ? 'var(--accent-soft)' : 'var(--bg-surface)';
+        }
+        el.btnApplyUpdate.textContent = mode === 'append'
+          ? 'Append Chapters'
+          : (mode === 'separate' ? 'Add as New Copy' : 'Replace & Sync');
+        el.btnApplyUpdate.disabled = (
+          mode === 'append' && State.updateAnalysis && State.updateAnalysis.chaptersToAppend.length === 0
+        );
+      }
+
+      function openUpdateModal(existingBook, incomingBook, fromImport = false, stayInLibrary = false) {
+        const analysis = analyzeBookUpdate(existingBook, incomingBook);
+        State.updateTargetBookId = existingBook.id;
+        State.updateIncomingBook = incomingBook;
+        State.updateAnalysis = analysis;
+        State.updateFromImport = Boolean(fromImport);
+        State.updateStayInLibrary = Boolean(stayInLibrary);
+
+        el.modalUpdateTitle.textContent = fromImport
+          ? 'Novel Already in Library'
+          : `Update "${existingBook.title}"`;
+        el.modalUpdateSubtitle.textContent = fromImport
+          ? `You already have "${existingBook.title}" (${analysis.oldCount} ch). New file has ${analysis.newCount} ch. Choose how to proceed:`
+          : `Current book: ${analysis.oldCount} ch (on Ch ${analysis.curOldIdx + 1}) • New file: ${analysis.newCount} ch.`;
+
+        const shiftNote = analysis.shiftedCount > 0
+          ? ` Detected ${analysis.shiftedCount} shifted chapter${analysis.shiftedCount === 1 ? '' : 's'} — reading spot moves to Ch ${analysis.remappedProgressIdx + 1}.`
+          : ` Stays right on Ch ${analysis.remappedProgressIdx + 1}.`;
+        el.descUpdateReplace.textContent = `Updates chapter list to ${analysis.newCount} ch.${shiftNote} Keeps all rules & ${analysis.preservedEdits}/${analysis.totalEdits} edited paragraphs.`;
+
+        if (analysis.chaptersToAppend.length > 0) {
+          el.descUpdateAppend.textContent = `Keeps Ch 1–${analysis.oldCount} untouched and adds ${analysis.chaptersToAppend.length} new chapter${analysis.chaptersToAppend.length === 1 ? '' : 's'} (${analysis.skippedDuplicates} duplicate${analysis.skippedDuplicates === 1 ? '' : 's'} skipped) → ${analysis.appendTotalCount} total chapters.`;
+          el.btnUpdateModeAppend.disabled = false;
+          el.btnUpdateModeAppend.style.opacity = '1';
+        } else {
+          el.descUpdateAppend.textContent = `No new chapters found (${analysis.skippedDuplicates} already in this book).`;
+          el.btnUpdateModeAppend.disabled = true;
+          el.btnUpdateModeAppend.style.opacity = '0.55';
+        }
+
+        el.badgeUpdateReplace.classList.toggle('hidden', analysis.modeSuggestion !== 'replace');
+        el.badgeUpdateAppend.classList.toggle('hidden', analysis.modeSuggestion !== 'append');
+        el.btnUpdateModeSeparate.classList.toggle('hidden', !fromImport);
+
+        selectUpdateMode(analysis.modeSuggestion);
+        el.modalUpdateWrap.classList.remove('hidden');
+      }
+
+      function closeUpdateModal() {
+        el.modalUpdateWrap.classList.add('hidden');
+        State.updateIncomingBook = null;
+        State.updateAnalysis = null;
+        State.updateTargetBookId = null;
+        State.updateFromImport = false;
+        el.updateBookFileInput.value = '';
+      }
+
+      function openCopyRulesModal() {
+        const target = State.activeBook;
+        if (!target) return;
+        const others = State.books.filter((b) => b.id !== target.id);
+        el.copyRulesBookList.innerHTML = '';
+        if (!others.length) {
+          const empty = document.createElement('div');
+          empty.className = 'text-xs muted py-4 text-center';
+          empty.textContent = 'No other novels in your library yet.';
+          el.copyRulesBookList.appendChild(empty);
+        } else {
+          for (const src of others) {
+            const localRules = Array.isArray(src.rules) ? src.rules : [];
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'w-full text-left p-3 rounded-xl border bdr surface flex items-center justify-between gap-2 hover:opacity-90 transition';
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const name = document.createElement('div');
+            name.className = 'text-xs sm:text-sm font-semibold truncate';
+            name.textContent = src.title;
+            const sub = document.createElement('div');
+            sub.className = 'text-[11px] muted';
+            sub.textContent = `${localRules.length} novel rule${localRules.length === 1 ? '' : 's'}`;
+            info.append(name, sub);
+            const act = document.createElement('span');
+            act.className = 'text-xs font-semibold shrink-0';
+            act.style.color = localRules.length ? 'var(--accent)' : 'var(--text-muted)';
+            act.textContent = localRules.length ? 'Copy →' : 'Empty';
+            row.disabled = localRules.length === 0;
+            if (!localRules.length) row.style.opacity = '0.55';
+            row.append(info, act);
+            row.addEventListener('click', () => copyRulesFromBook(src.id));
+            el.copyRulesBookList.appendChild(row);
+          }
+        }
+        el.modalCopyRulesWrap.classList.remove('hidden');
+      }
+
+      function closeCopyRulesModal() {
+        el.modalCopyRulesWrap.classList.add('hidden');
+      }
+
+      async function copyRulesFromBook(sourceBookId) {
+        const target = State.activeBook;
+        const source = State.books.find((b) => b.id === sourceBookId);
+        if (!target || !source) return;
+        const srcRules = Array.isArray(source.rules) ? source.rules : [];
+        if (!srcRules.length) return;
+
+        target.rules = Array.isArray(target.rules) ? target.rules : [];
+        const existingKeys = new Set(
+          target.rules.map((r) => `${getRuleFinds(r).map((f) => f.toLowerCase()).sort().join('|')}=>${(r.replace || '').toLowerCase()}`)
+        );
+        let added = 0;
+        for (const r of srcRules) {
+          const key = `${getRuleFinds(r).map((f) => f.toLowerCase()).sort().join('|')}=>${(r.replace || '').toLowerCase()}`;
+          if (existingKeys.has(key)) continue;
+          existingKeys.add(key);
+          target.rules.push(Object.assign({}, r, {
+            id: 'rule-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)
+          }));
+          added += 1;
+        }
+        if (added > 0) {
+          target.rulesVersion = (target.rulesVersion || 1) + 1;
+          SlidingEngine.clearBook(target.id);
+          await Storage.saveBook(target);
+          renderActiveBook(false);
+          showToast(`Copied ${added} rule${added === 1 ? '' : 's'} from "${source.title}"`);
+        } else {
+          showToast('All rules from that book already exist here');
+        }
+        closeCopyRulesModal();
       }
 
       function renderChaptersList() {
@@ -2848,6 +3415,10 @@ ${spineItems.join('\n')}
             onClick: () => openDetailView(book.id)
           },
           {
+            label: 'Update EPUB / TXT',
+            onClick: () => triggerUpdateBookFilePicker(book)
+          },
+          {
             label: 'Change Cover',
             onClick: () => openCoverModal(book)
           },
@@ -2971,6 +3542,14 @@ ${spineItems.join('\n')}
 
         // Chapters panel
         el.detailPanelChapters.innerHTML = '';
+        const updateChBtn = document.createElement('button');
+        updateChBtn.type = 'button';
+        updateChBtn.className = 'w-full mb-1.5 py-2.5 px-3.5 rounded-xl border bdr surface text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition';
+        updateChBtn.style.color = 'var(--accent)';
+        updateChBtn.innerHTML = '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg><span>Update / Append Chapters (.epub / .txt)</span>';
+        updateChBtn.addEventListener('click', () => triggerUpdateBookFilePicker(book));
+        el.detailPanelChapters.appendChild(updateChBtn);
+
         (book.chapters || []).forEach((ch, idx) => {
           const row = document.createElement('button');
           row.type = 'button';
@@ -3074,11 +3653,13 @@ ${spineItems.join('\n')}
         if (isLib) {
           el.editModeBanner.classList.add('hidden');
           hideSelectionPill();
+          hideQuickNav();
           renderLibraryView();
           window.scrollTo({ top: 0, behavior: 'auto' });
         } else if (isDetail) {
           el.editModeBanner.classList.add('hidden');
           hideSelectionPill();
+          hideQuickNav();
           renderDetailView();
           window.scrollTo({ top: 0, behavior: 'auto' });
         } else {
@@ -3304,6 +3885,9 @@ ${spineItems.join('\n')}
         el.paraEditsSummaryLabel.textContent = counts.deleted > 0
           ? `${counts.edited} edited • ${counts.deleted} deleted`
           : `${counts.edited} edited ${counts.edited === 1 ? 'paragraph' : 'paragraphs'}`;
+        if (el.btnOpenCopyRules) {
+          el.btnOpenCopyRules.classList.toggle('hidden', State.books.length <= 1);
+        }
         el.rulesList.innerHTML = '';
 
         if (!rules.length) {
@@ -3570,6 +4154,21 @@ ${spineItems.join('\n')}
               showToast(`Skipped "${file.name}" (only .epub or .txt)`);
               continue;
             }
+
+            // Smart duplicate detection for single-file imports
+            if (files.length === 1) {
+              const normIncoming = normalizeMatchTitle(newBook.title);
+              const existingMatch = normIncoming
+                ? State.books.find((b) => normalizeMatchTitle(b.title) === normIncoming)
+                : null;
+              if (existingMatch) {
+                el.fileImportInput.value = '';
+                el.libraryViewImportInput.value = '';
+                openUpdateModal(existingMatch, newBook, true, stayInLibrary);
+                return;
+              }
+            }
+
             newBook.lastOpenedAt = Date.now();
             await Storage.saveBook(newBook);
             State.books.unshift(newBook);
@@ -3634,6 +4233,8 @@ ${spineItems.join('\n')}
         'modal-confirm-wrap',
         'modal-rename-wrap',
         'modal-cover-wrap',
+        'modal-update-wrap',
+        'modal-copy-rules-wrap',
         'drawer-chapters-wrap',
         'drawer-rules-wrap'
       ];
@@ -3702,6 +4303,148 @@ ${spineItems.join('\n')}
       });
       el.chapterQuickJump.addEventListener('change', (e) => {
         jumpToChapter(Number(e.target.value));
+      });
+
+      // Double-tap floating quick chapter navigation bar (auto-hides after 3s)
+      const QUICK_NAV_HIDE_MS = 3000;
+
+      function clearQuickNavTimer() {
+        if (State.quickNavTimer) {
+          clearTimeout(State.quickNavTimer);
+          State.quickNavTimer = null;
+        }
+      }
+
+      function scheduleQuickNavHide() {
+        clearQuickNavTimer();
+        if (State.quickNavPaused) return;
+        State.quickNavTimer = setTimeout(() => {
+          hideQuickNav();
+        }, QUICK_NAV_HIDE_MS);
+      }
+
+      function showQuickNav() {
+        if (State.activeView !== 'reader' || !State.activeBook) return;
+        el.readerQuickNav.classList.add('is-visible');
+        el.readerQuickNav.setAttribute('aria-hidden', 'false');
+        scheduleQuickNavHide();
+      }
+
+      function hideQuickNav() {
+        clearQuickNavTimer();
+        State.quickNavPaused = false;
+        el.readerQuickNav.classList.remove('is-visible');
+        el.readerQuickNav.setAttribute('aria-hidden', 'true');
+      }
+
+      function toggleQuickNav() {
+        if (el.readerQuickNav.classList.contains('is-visible')) {
+          hideQuickNav();
+        } else {
+          showQuickNav();
+        }
+      }
+
+      function isIgnoredDoubleTapTarget(target) {
+        if (!target || typeof target.closest !== 'function') return false;
+        return Boolean(target.closest('button, a, input, select, textarea, label, .para-edit-box, .para-deleted-bar, #selection-pill, #reader-quick-nav, #chapter-quick-jump'));
+      }
+
+      function canTriggerQuickNavDoubleTap(target) {
+        if (State.activeView !== 'reader' || !State.activeBook) return false;
+        if (State.prefs.paragraphEditMode) return false;
+        if (document.body.classList.contains('modal-open')) return false;
+        if (isIgnoredDoubleTapTarget(target)) return false;
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (sel && sel.toString().trim().length > 0) return false;
+        return true;
+      }
+
+      el.btnQnavPrev.addEventListener('click', () => {
+        if (!State.activeBook) return;
+        jumpToChapter(State.activeBook.progress.chapterIndex - 1);
+        scheduleQuickNavHide();
+      });
+      el.btnQnavNext.addEventListener('click', () => {
+        if (!State.activeBook) return;
+        jumpToChapter(State.activeBook.progress.chapterIndex + 1);
+        scheduleQuickNavHide();
+      });
+      el.qnavChapterSelect.addEventListener('change', (e) => {
+        State.quickNavPaused = false;
+        jumpToChapter(Number(e.target.value));
+        e.target.blur();
+        hideQuickNav();
+      });
+
+      // Pause auto-hide while interacting with the bar or Jump dropdown
+      el.readerQuickNav.addEventListener('focusin', () => {
+        State.quickNavPaused = true;
+        clearQuickNavTimer();
+      });
+      el.readerQuickNav.addEventListener('focusout', () => {
+        State.quickNavPaused = false;
+        if (el.readerQuickNav.classList.contains('is-visible')) scheduleQuickNavHide();
+      });
+      el.readerQuickNav.addEventListener('pointerenter', () => {
+        State.quickNavPaused = true;
+        clearQuickNavTimer();
+      });
+      el.readerQuickNav.addEventListener('pointerleave', () => {
+        State.quickNavPaused = false;
+        if (el.readerQuickNav.classList.contains('is-visible')) scheduleQuickNavHide();
+      });
+      el.readerQuickNav.addEventListener('touchstart', () => {
+        State.quickNavPaused = true;
+        clearQuickNavTimer();
+      }, { passive: true });
+      el.readerQuickNav.addEventListener('touchend', () => {
+        if (document.activeElement !== el.qnavChapterSelect) {
+          State.quickNavPaused = false;
+          if (el.readerQuickNav.classList.contains('is-visible')) scheduleQuickNavHide();
+        }
+      }, { passive: true });
+
+      // Touch double-tap detection (iPhone/Android Safari)
+      let tapStartX = 0;
+      let tapStartY = 0;
+      el.readerMain.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) {
+          tapStartX = e.touches[0].clientX;
+          tapStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      el.readerMain.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        const touch = e.changedTouches[0];
+        const moveDist = Math.hypot(touch.clientX - tapStartX, touch.clientY - tapStartY);
+        if (moveDist > 24) {
+          State.lastReaderTapTime = 0;
+          return;
+        }
+        if (!canTriggerQuickNavDoubleTap(e.target)) {
+          State.lastReaderTapTime = 0;
+          return;
+        }
+        const now = Date.now();
+        const prevDist = Math.hypot(touch.clientX - State.lastReaderTapX, touch.clientY - State.lastReaderTapY);
+        if (now - State.lastReaderTapTime < 320 && prevDist < 48) {
+          State.lastReaderTapTime = 0;
+          State.lastTouchToggleAt = now;
+          toggleQuickNav();
+        } else {
+          State.lastReaderTapTime = now;
+          State.lastReaderTapX = touch.clientX;
+          State.lastReaderTapY = touch.clientY;
+        }
+      }, { passive: true });
+
+      // Desktop mouse double-click fallback (guarded against synthetic touch dblclick)
+      el.readerMain.addEventListener('dblclick', (e) => {
+        if (Date.now() - State.lastTouchToggleAt < 550) return;
+        if (!canTriggerQuickNavDoubleTap(e.target)) return;
+        toggleQuickNav();
       });
 
       function setHighlightHits(val) {
@@ -3940,6 +4683,10 @@ ${spineItems.join('\n')}
         if (!State.detailBookId) return;
         selectBook(State.detailBookId);
         setView('reader');
+      });
+      el.btnDetailUpdate.addEventListener('click', () => {
+        const book = State.books.find((b) => b.id === State.detailBookId);
+        if (book) triggerUpdateBookFilePicker(book);
       });
       el.btnDetailEditInfo.addEventListener('click', () => {
         const book = State.books.find((b) => b.id === State.detailBookId);
@@ -4192,10 +4939,110 @@ ${spineItems.join('\n')}
         }
       });
 
-      // Keyboard navigation (Escape closes Settings; Left/Right arrows only when reading)
+      // In-place Update / Append Book & Copy Rules listeners
+      el.updateBookFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        const targetId = State.updateTargetBookId;
+        el.updateBookFileInput.value = '';
+        if (!file || !targetId) return;
+        const targetBook = State.books.find((b) => b.id === targetId);
+        if (!targetBook) return;
+        const lower = file.name.toLowerCase();
+        try {
+          showToast(`Analyzing "${file.name}"...`);
+          let incoming;
+          if (lower.endsWith('.epub')) {
+            incoming = await parseEpubFile(file);
+          } else if (lower.endsWith('.txt')) {
+            incoming = await parseTxtFile(file);
+          } else {
+            showToast('Please select a valid .epub or .txt file');
+            return;
+          }
+          openUpdateModal(targetBook, incoming, false, State.activeView !== 'reader');
+        } catch (err) {
+          showToast(err.message || `Could not read "${file.name}".`);
+        }
+      });
+
+      el.btnUpdateModeReplace.addEventListener('click', () => selectUpdateMode('replace'));
+      el.btnUpdateModeAppend.addEventListener('click', () => {
+        if (!el.btnUpdateModeAppend.disabled) selectUpdateMode('append');
+      });
+      el.btnUpdateModeSeparate.addEventListener('click', () => selectUpdateMode('separate'));
+      el.btnCloseUpdate.addEventListener('click', closeUpdateModal);
+      el.btnCancelUpdate.addEventListener('click', closeUpdateModal);
+      el.modalUpdateBackdrop.addEventListener('click', closeUpdateModal);
+
+      el.btnApplyUpdate.addEventListener('click', async () => {
+        const incoming = State.updateIncomingBook;
+        const targetId = State.updateTargetBookId;
+        const mode = State.updateMode;
+        const stayInLibrary = State.updateStayInLibrary;
+        if (!incoming) {
+          closeUpdateModal();
+          return;
+        }
+        if (mode === 'separate') {
+          incoming.lastOpenedAt = Date.now();
+          await Storage.saveBook(incoming);
+          State.books.unshift(incoming);
+          closeUpdateModal();
+          selectBook(incoming.id);
+          closeChaptersDrawer();
+          if (stayInLibrary) {
+            renderLibraryView();
+            showToast(`Added "${incoming.title}" (${incoming.chapters.length} ch)`);
+          } else {
+            setView('reader');
+            showToast(`Loaded "${incoming.title}" (${incoming.chapters.length} chapters)`);
+          }
+          return;
+        }
+        const idx = State.books.findIndex((b) => b.id === targetId);
+        if (idx === -1) {
+          closeUpdateModal();
+          return;
+        }
+        const existing = State.books[idx];
+        const result = applyBookUpdate(existing, incoming, mode);
+        const updatedBook = result.book;
+        State.books[idx] = updatedBook;
+        SlidingEngine.clearBook(updatedBook.id);
+        await Storage.saveBook(updatedBook);
+        if (State.activeBook && State.activeBook.id === updatedBook.id) {
+          State.activeBook = updatedBook;
+        }
+        closeUpdateModal();
+        closeChaptersDrawer();
+        if (State.activeView === 'detail' && State.detailBookId === updatedBook.id) {
+          renderDetailView();
+        } else if (State.activeView === 'library') {
+          renderLibraryView();
+        } else if (State.activeBook && State.activeBook.id === updatedBook.id) {
+          renderActiveBook(false);
+          restoreReadingProgress(updatedBook);
+        }
+        renderLibraryList();
+        const curCh = (updatedBook.progress ? updatedBook.progress.chapterIndex : 0) + 1;
+        if (mode === 'append') {
+          showToast(`Added ${result.addedCount} chapter${result.addedCount === 1 ? '' : 's'} → ${updatedBook.chapters.length} total (kept Ch ${curCh})`);
+        } else {
+          showToast(`Updated "${updatedBook.title}" (${updatedBook.chapters.length} ch) • Kept Ch ${curCh} & rules`);
+        }
+      });
+
+      el.btnOpenCopyRules.addEventListener('click', openCopyRulesModal);
+      el.btnCloseCopyRules.addEventListener('click', closeCopyRulesModal);
+      el.modalCopyRulesBackdrop.addEventListener('click', closeCopyRulesModal);
+
+      // Keyboard navigation (Escape closes Settings/Update/QuickNav; Left/Right arrows only when reading)
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !el.modalTypoWrap.classList.contains('hidden')) {
-          closeSettingsModal();
+        if (e.key === 'Escape') {
+          if (!el.modalUpdateWrap.classList.contains('hidden')) { closeUpdateModal(); return; }
+          if (!el.modalCopyRulesWrap.classList.contains('hidden')) { closeCopyRulesModal(); return; }
+          if (!el.modalTypoWrap.classList.contains('hidden')) { closeSettingsModal(); return; }
+          if (el.readerQuickNav.classList.contains('is-visible')) { hideQuickNav(); return; }
           return;
         }
         if (State.activeView !== 'reader') return;

@@ -14,6 +14,12 @@ This project is a lightweight, universal, zero-backend, local-first `.epub` and 
   - `findEpubCoverEntry` checks EPUB 3 `properties="cover-image"`, EPUB 2 `<meta name="cover">`, cover XHTML `<img>`/`<svg><image>`, and `cover.*` fallback.
   - Compresses covers on-device via `<canvas>` (max `360×540` JPEG `0.78`) and backfills already-imported EPUBs once on load (`coverAutoChecked`).
   - Supports **No Background** (default when no cover exists), **Upload Image**, 6 **Solid Color** swatches, and **Use EPUB Cover**.
+- **Update / Append Book & Fingerprinting:**
+  - `analyzeBookUpdate` / `applyBookUpdate` support both **Replace & Sync** (full file, remaps `progress.chapterIndex` and `paragraphEdits` via title + opening-paragraph fingerprints) and **Append New Chapters** (partial file, skips overlapping duplicates and sets `hasAppendedChapters = true` so `.epub` export builds all chapters cleanly).
+  - Smart duplicate detection on single-file import prompts Replace / Append / Separate Copy; Rules drawer includes **Copy from Book**.
+- **Reader Quick-Nav & Chapter Names:**
+  - `formatChapterLabel` renders clean `Ch X — Name` titles (deduping redundant `Chapter X:` prefixes) in both `#chapter-quick-jump` / `#qnav-chapter-select` and `#bottom-chapter-title` / `#quick-nav-chapter-title`.
+  - Double-tap anywhere on `#reader-main` (touch + guarded `dblclick`, ignoring controls/selections/Edit Mode) slides up `#reader-quick-nav` with a 3-second auto-hide timer paused during interaction.
 - **Exact Reading Progress Save & Resume:**
   - Tracks `chapterIndex`, `paragraphIndex`, and `scrollRatio` (debounced on scroll + immediate flush on `visibilitychange`, `pagehide`, switching books, or opening Library).
 - **Sliding-Window Live Engine (`SlidingEngine`):**
