@@ -143,9 +143,48 @@
     body.modal-open #detail-view,
     body.modal-open #reader-main,
     body.modal-open #selection-pill,
-    body.modal-open #reader-quick-nav {
+    body.modal-open #reader-quick-nav,
+    body.modal-open #reader-quick-home {
       pointer-events: none !important;
       user-select: none;
+    }
+
+    /* Floating top Home pill (slides down with Quick-Nav on double-tap) */
+    #reader-quick-home {
+      position: fixed;
+      top: max(0.75rem, calc(env(safe-area-inset-top) + 0.5rem));
+      left: 50%;
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -18px);
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #reader-quick-home.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+    #btn-quick-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    #btn-quick-home:active {
+      transform: scale(0.96);
+    }
+    #btn-quick-home svg {
+      color: var(--accent);
     }
 
     /* Floating double-tap chapter quick-navigation banner */
@@ -979,6 +1018,16 @@
     </div>
   </main>
 
+  <!-- Floating Top Home Pill (slides down with Quick-Nav on double-tap) -->
+  <div id="reader-quick-home" aria-hidden="true">
+    <button id="btn-quick-home" type="button" aria-label="Go to Library Home">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6h-6v6H4a1 1 0 01-1-1v-9.5z" />
+      </svg>
+      <span>Home</span>
+    </button>
+  </div>
+
   <!-- Double-Tap Floating Chapter Quick-Nav Bar (auto-hides after 3s) -->
   <div id="reader-quick-nav" aria-hidden="true"
     class="fixed bottom-0 left-0 right-0 z-40 surface border-t bdr shadow-2xl px-3 sm:px-6 pt-2.5"
@@ -1600,7 +1649,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.4.5';
+      const APP_VERSION = '1.5.0';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -3256,6 +3305,8 @@ ${spineItems.join('\n')}
         btnPrevChapter: document.getElementById('btn-prev-chapter'),
         btnNextChapter: document.getElementById('btn-next-chapter'),
         chapterQuickJump: document.getElementById('chapter-quick-jump'),
+        readerQuickHome: document.getElementById('reader-quick-home'),
+        btnQuickHome: document.getElementById('btn-quick-home'),
         readerQuickNav: document.getElementById('reader-quick-nav'),
         quickNavChapterTitle: document.getElementById('quick-nav-chapter-title'),
         btnQnavPrev: document.getElementById('btn-qnav-prev'),
@@ -6553,6 +6604,10 @@ ${spineItems.join('\n')}
         if (State.activeView !== 'reader' || !State.activeBook) return;
         el.readerQuickNav.classList.add('is-visible');
         el.readerQuickNav.setAttribute('aria-hidden', 'false');
+        if (el.readerQuickHome) {
+          el.readerQuickHome.classList.add('is-visible');
+          el.readerQuickHome.setAttribute('aria-hidden', 'false');
+        }
         scheduleQuickNavHide();
       }
 
@@ -6561,6 +6616,10 @@ ${spineItems.join('\n')}
         State.quickNavPaused = false;
         el.readerQuickNav.classList.remove('is-visible');
         el.readerQuickNav.setAttribute('aria-hidden', 'true');
+        if (el.readerQuickHome) {
+          el.readerQuickHome.classList.remove('is-visible');
+          el.readerQuickHome.setAttribute('aria-hidden', 'true');
+        }
       }
 
       function toggleQuickNav() {
@@ -6573,7 +6632,7 @@ ${spineItems.join('\n')}
 
       function isIgnoredDoubleTapTarget(target) {
         if (!target || typeof target.closest !== 'function') return false;
-        return Boolean(target.closest('button, a, input, select, textarea, label, .para-edit-box, .para-deleted-bar, #selection-pill, #reader-quick-nav, #chapter-quick-jump'));
+        return Boolean(target.closest('button, a, input, select, textarea, label, .para-edit-box, .para-deleted-bar, #selection-pill, #reader-quick-nav, #reader-quick-home, #chapter-quick-jump'));
       }
 
       function canTriggerQuickNavDoubleTap(target) {
@@ -6604,6 +6663,38 @@ ${spineItems.join('\n')}
         e.target.blur();
         hideQuickNav();
       });
+
+      if (el.readerQuickHome && el.btnQuickHome) {
+        el.btnQuickHome.addEventListener('click', () => {
+          hideQuickNav();
+          captureReadingProgress(true);
+          setView('library');
+        });
+        el.readerQuickHome.addEventListener('focusin', () => {
+          State.quickNavPaused = true;
+          clearQuickNavTimer();
+        });
+        el.readerQuickHome.addEventListener('focusout', () => {
+          State.quickNavPaused = false;
+          if (el.readerQuickNav.classList.contains('is-visible')) scheduleQuickNavHide();
+        });
+        el.readerQuickHome.addEventListener('pointerenter', () => {
+          State.quickNavPaused = true;
+          clearQuickNavTimer();
+        });
+        el.readerQuickHome.addEventListener('pointerleave', () => {
+          State.quickNavPaused = false;
+          if (el.readerQuickNav.classList.contains('is-visible')) scheduleQuickNavHide();
+        });
+        el.readerQuickHome.addEventListener('touchstart', () => {
+          State.quickNavPaused = true;
+          clearQuickNavTimer();
+        }, { passive: true });
+        el.readerQuickHome.addEventListener('touchend', () => {
+          State.quickNavPaused = false;
+          if (el.readerQuickNav.classList.contains('is-visible')) scheduleQuickNavHide();
+        }, { passive: true });
+      }
 
       // Pause auto-hide while interacting with the bar or Jump dropdown
       el.readerQuickNav.addEventListener('focusin', () => {
