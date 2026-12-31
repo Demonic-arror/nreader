@@ -502,7 +502,7 @@
       color: var(--accent);
       background-color: var(--bg-subtle);
     }
-    #library-view-grid-wrap {
+    #library-view {
       touch-action: pan-y;
       overflow-x: clip;
     }
@@ -1514,7 +1514,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.3.0';
+      const APP_VERSION = '1.3.1';
       // Keep legacy storage keys so existing IndexedDB libraries and preferences stay intact
       const DB_NAME = 'NovelLiveDB_v1';
       const STORE_BOOKS = 'books';
@@ -4027,6 +4027,7 @@ ${spineItems.join('\n')}
           img.src = cover.value;
           img.alt = title ? `${title} cover` : 'Novel cover';
           img.loading = 'lazy';
+          img.draggable = false;
           img.className = 'w-full h-full object-cover block';
           container.appendChild(img);
           container.style.border = '1px solid var(--border-color)';
@@ -4634,12 +4635,13 @@ ${spineItems.join('\n')}
 
       function stepActiveSection(delta) {
         const tabs = ensureValidActiveSection(false);
-        if (tabs.length < 2) return;
+        if (tabs.length < 2) return false;
         const idx = tabs.findIndex((t) => t.id === State.activeSectionId);
-        if (idx < 0) return;
+        if (idx < 0) return false;
         const nextIdx = Math.max(0, Math.min(tabs.length - 1, idx + delta));
-        if (nextIdx === idx) return;
+        if (nextIdx === idx) return false;
         setActiveSection(tabs[nextIdx].id, delta);
+        return true;
       }
 
       function setSectionsStatus(msg) {
@@ -5124,7 +5126,7 @@ ${spineItems.join('\n')}
           coverWrap.appendChild(strip);
 
           coverWrap.addEventListener('click', () => {
-            if (Date.now() - State.lastSectionSwipeAt < 280) return;
+            if (Date.now() - State.lastSectionSwipeAt < 320) return;
             openDetailView(b.id, 'info');
           });
 
@@ -5134,7 +5136,7 @@ ${spineItems.join('\n')}
           titleEl.className = 'text-left text-[12px] sm:text-[13px] font-medium leading-snug line-clamp-2 hover:opacity-80';
           titleEl.textContent = b.title;
           titleEl.addEventListener('click', () => {
-            if (Date.now() - State.lastSectionSwipeAt < 280) return;
+            if (Date.now() - State.lastSectionSwipeAt < 320) return;
             openDetailView(b.id, 'info');
           });
 
@@ -6161,40 +6163,119 @@ ${spineItems.join('\n')}
         openSectionsModal();
       });
 
-      // Safe horizontal swipe between library sections (iOS/Android edge dead-zone + vertical scroll lock)
+      // Full-view horizontal swipe between library sections (direction lock + rubber-band feedback + standalone edge support)
       let libSwipeStartX = 0;
       let libSwipeStartY = 0;
+      let libSwipeLastX = 0;
+      let libSwipeLastY = 0;
+      let libSwipeStartTime = 0;
+      let libSwipeAxis = null;
       let libSwipeTracking = false;
-      el.libraryViewGridWrap.addEventListener('touchstart', (e) => {
+      let libSwipeSnapTimer = null;
+
+      function clearLibSwipeGridTransform(animate) {
+        if (libSwipeSnapTimer) {
+          clearTimeout(libSwipeSnapTimer);
+          libSwipeSnapTimer = null;
+        }
+        if (!el.libraryViewGrid) return;
+        if (animate) {
+          el.libraryViewGrid.style.transition = 'transform 0.16s ease-out';
+          el.libraryViewGrid.style.transform = '';
+          libSwipeSnapTimer = setTimeout(() => {
+            if (el.libraryViewGrid) el.libraryViewGrid.style.transition = '';
+            libSwipeSnapTimer = null;
+          }, 180);
+        } else {
+          el.libraryViewGrid.style.transition = '';
+          el.libraryViewGrid.style.transform = '';
+        }
+      }
+
+      function finishLibSwipe(clientX, clientY, fromCancel) {
+        if (!libSwipeTracking) return;
+        const wasHorizontal = libSwipeAxis === 'x';
+        const wasVertical = libSwipeAxis === 'y';
         libSwipeTracking = false;
+        libSwipeAxis = null;
+        const dx = clientX - libSwipeStartX;
+        const dy = clientY - libSwipeStartY;
+        const dt = Math.max(1, Date.now() - libSwipeStartTime);
+        const velocity = Math.abs(dx) / dt;
+        const passesDistance = Math.abs(dx) >= 34 && Math.abs(dx) > Math.abs(dy) * 1.05;
+        const passesFlick = Math.abs(dx) >= 24 && velocity >= 0.32 && Math.abs(dx) > Math.abs(dy);
+        const shouldSwitch = !wasVertical && (!fromCancel || wasHorizontal) && (passesDistance || passesFlick);
+
+        if (!wasVertical && Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy)) {
+          State.lastSectionSwipeAt = Date.now();
+        }
+        if (shouldSwitch) {
+          State.lastSectionSwipeAt = Date.now();
+          const switched = stepActiveSection(dx < 0 ? 1 : -1);
+          clearLibSwipeGridTransform(switched ? false : wasHorizontal);
+        } else if (wasHorizontal) {
+          clearLibSwipeGridTransform(true);
+        } else {
+          clearLibSwipeGridTransform(false);
+        }
+      }
+
+      el.libraryViewDropzone.addEventListener('click', (e) => {
+        if (Date.now() - State.lastSectionSwipeAt < 320) e.preventDefault();
+      });
+
+      el.libraryView.addEventListener('touchstart', (e) => {
+        libSwipeTracking = false;
+        libSwipeAxis = null;
         if (State.activeView !== 'library') return;
         if (!e.touches || e.touches.length !== 1) return;
         if (document.body.classList.contains('modal-open')) return;
         if (!el.libraryCardMenu.classList.contains('hidden')) return;
         if (document.activeElement === el.librarySearchInput) return;
         const target = e.target;
-        if (target && target.closest && target.closest('input, textarea, select, label, #library-section-tabs, #library-card-menu')) return;
+        if (target && target.closest && target.closest('.sticky, input, textarea, select, #library-section-tabs, #library-card-menu, #btn-manage-sections, #btn-library-typo, #btn-back-to-reader')) return;
         if (getEffectiveSectionTabs().length < 2) return;
         const x = e.touches[0].clientX;
-        if (x < 28 || x > window.innerWidth - 28) return;
+        const y = e.touches[0].clientY;
+        const isStandalone = Boolean((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+        const edgeMargin = isStandalone ? 0 : 12;
+        if (x < edgeMargin || x > window.innerWidth - edgeMargin) return;
+        clearLibSwipeGridTransform(false);
         libSwipeStartX = x;
-        libSwipeStartY = e.touches[0].clientY;
+        libSwipeStartY = y;
+        libSwipeLastX = x;
+        libSwipeLastY = y;
+        libSwipeStartTime = Date.now();
         libSwipeTracking = true;
       }, { passive: true });
-      el.libraryViewGridWrap.addEventListener('touchend', (e) => {
-        if (!libSwipeTracking) return;
-        libSwipeTracking = false;
-        const touch = e.changedTouches && e.changedTouches[0];
-        if (!touch) return;
+      el.libraryView.addEventListener('touchmove', (e) => {
+        if (!libSwipeTracking || !e.touches || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        libSwipeLastX = touch.clientX;
+        libSwipeLastY = touch.clientY;
         const dx = touch.clientX - libSwipeStartX;
         const dy = touch.clientY - libSwipeStartY;
-        if (Math.abs(dx) > Math.abs(dy) * 1.4 && Math.abs(dx) > 48) {
-          State.lastSectionSwipeAt = Date.now();
-          stepActiveSection(dx < 0 ? 1 : -1);
+        if (libSwipeAxis === null && (Math.abs(dx) >= 8 || Math.abs(dy) >= 8)) {
+          libSwipeAxis = Math.abs(dx) > Math.abs(dy) * 1.05 ? 'x' : 'y';
         }
+        if (libSwipeAxis === 'x') {
+          if (e.cancelable) e.preventDefault();
+          const tabs = getEffectiveSectionTabs();
+          const idx = tabs.findIndex((t) => t.id === State.activeSectionId);
+          const atBoundary = (dx > 0 && idx <= 0) || (dx < 0 && idx >= tabs.length - 1);
+          const offset = atBoundary
+            ? Math.max(-36, Math.min(36, dx * 0.25))
+            : Math.max(-72, Math.min(72, dx * 0.45));
+          el.libraryViewGrid.style.transition = 'none';
+          el.libraryViewGrid.style.transform = `translateX(${offset}px)`;
+        }
+      }, { passive: false });
+      el.libraryView.addEventListener('touchend', (e) => {
+        const touch = e.changedTouches && e.changedTouches[0];
+        finishLibSwipe(touch ? touch.clientX : libSwipeLastX, touch ? touch.clientY : libSwipeLastY, false);
       }, { passive: true });
-      el.libraryViewGridWrap.addEventListener('touchcancel', () => {
-        libSwipeTracking = false;
+      el.libraryView.addEventListener('touchcancel', () => {
+        finishLibSwipe(libSwipeLastX, libSwipeLastY, true);
       }, { passive: true });
 
       el.libraryViewImportInput.addEventListener('change', (e) => {
