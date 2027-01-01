@@ -1601,7 +1601,7 @@
         <button id="btn-update-mode-append" type="button"
           class="w-full text-left p-3 rounded-xl border bdr surface flex flex-col gap-1 transition">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs sm:text-sm font-semibold">Append New Chapters (Partial File)</span>
+            <span class="text-xs sm:text-sm font-semibold">Insert / Append Chapters (Partial File)</span>
             <span id="badge-update-append" class="hidden text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full text-white" style="background-color: var(--accent)">Suggested</span>
           </div>
           <span id="desc-update-append" class="text-[11px] muted leading-snug"></span>
@@ -1649,7 +1649,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.5.1';
+      const APP_VERSION = '1.5.2';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -4087,8 +4087,36 @@ ${spineItems.join('\n')}
           };
         });
 
+        const missingBefore = new Map();
+        let prevExplicitNum = null;
+        for (let idx = 0; idx < parsedList.length; idx++) {
+          const exp = parsedList[idx].explicit;
+          if (!exp || !Number.isFinite(exp.num)) continue;
+          const n = Math.floor(exp.num);
+          let from = 0;
+          let to = -1;
+          if (prevExplicitNum === null) {
+            if (n > 1) {
+              from = 1;
+              to = n - 1;
+            }
+          } else if (n > prevExplicitNum + 1) {
+            from = prevExplicitNum + 1;
+            to = n - 1;
+          }
+          if (to >= from) {
+            const count = to - from + 1;
+            const label = count === 1
+              ? `Missing Chapter ${from}`
+              : `Missing Chapters ${from}–${to} (${count})`;
+            missingBefore.set(idx, { from, to, count, label });
+          }
+          prevExplicitNum = n;
+        }
+
         return {
           items,
+          missingBefore,
           totalStoryChapters: storyOrdinal,
           firstRealChapterIdx: firstRealChIdx >= 0 ? firstRealChIdx : items.findIndex((x) => x.kind === 'chapter'),
           lastRealChapterIdx: lastRealChIdx
@@ -4100,7 +4128,7 @@ ${spineItems.join('\n')}
       function getBookChapterMeta(book) {
         const metaList = getBookChapterMetaList(book);
         if (!book || !metaList.length) {
-          return { items: [], totalStoryChapters: 0, firstRealChapterIdx: -1, lastRealChapterIdx: -1 };
+          return { items: [], missingBefore: new Map(), totalStoryChapters: 0, firstRealChapterIdx: -1, lastRealChapterIdx: -1 };
         }
         const sig = `${metaList.length}|${book.title || ''}|${(metaList[0] && metaList[0].title) || ''}|${(metaList[metaList.length - 1] && metaList[metaList.length - 1].title) || ''}`;
         const hit = ChapterMetaCache.get(book);
@@ -4289,7 +4317,9 @@ ${spineItems.join('\n')}
         if (!sel || !book) return;
         const metaList = getBookChapterMetaList(book);
         const total = metaList.length;
-        const meta = getBookChapterMeta(book).items;
+        const metaInfo = getBookChapterMeta(book);
+        const meta = metaInfo.items;
+        const missingBefore = metaInfo.missingBefore;
         const ruleWin = getChapterIndexWindow(book, chIdx);
         const ruledLabels = (precomputedLabelsOpt && precomputedLabelsOpt.quick)
           ? precomputedLabelsOpt.quick
@@ -4300,7 +4330,10 @@ ${spineItems.join('\n')}
         for (let i = 0; i < meta.length; i++) {
           if (meta[i] && meta[i].kind === 'volume') { hasVolumeDividers = 1; break; }
         }
-        const sig = `${total}:${firstTitle}:${lastTitle}:${hasVolumeDividers}`;
+        const missingSig = missingBefore && missingBefore.size
+          ? Array.from(missingBefore.entries(), ([k, v]) => `${k}:${v.from}-${v.to}`).join(',')
+          : '';
+        const sig = `${total}:${firstTitle}:${lastTitle}:${hasVolumeDividers}:${missingSig}`;
         const prev = quickJumpState.get(sel);
         const prevBareVol = prev && meta[prev.chIdx] && meta[prev.chIdx].kind === 'volume' && meta[prev.chIdx].skipOnNav && prev.chIdx !== chIdx;
 
@@ -4346,6 +4379,13 @@ ${spineItems.join('\n')}
               optionsByIdx.set(idx, opt);
             }
             continue;
+          }
+          const missingGap = missingBefore && missingBefore.get(idx);
+          if (missingGap) {
+            const gapOpt = document.createElement('option');
+            gapOpt.disabled = true;
+            gapOpt.textContent = `— ${missingGap.label} —`;
+            (currentGroup || frag).appendChild(gapOpt);
           }
           const opt = document.createElement('option');
           opt.value = String(idx);
@@ -4411,6 +4451,152 @@ ${spineItems.join('\n')}
           leadLen,
           combined: `${titleNorm}||${leadHash}`
         };
+      }
+
+      function getChapterOrderNumber(ch) {
+        const raw = String((ch && ch.title) || '').replace(/\s+/g, ' ').trim();
+        if (!raw) return null;
+        const decMatch = raw.match(/^(?:(?:#\s*\d+|\[\s*\d+\s*\])\s*[:.\-–—]?\s*)?(?:chapter|ch\.?)\s*(\d+\.\d+)(?:\s*[:.\-–—]\s*|\s+|$)/i);
+        if (decMatch) {
+          const val = Number(decMatch[1]);
+          return Number.isFinite(val) ? val : null;
+        }
+        const explicit = parseExplicitChapterTitle(raw);
+        if (explicit && Number.isFinite(explicit.num)) return explicit.num;
+        return null;
+      }
+
+      function remapParagraphEdits(oldEdits, oldToNew, maxChLen, fallbackToSameIdx = false) {
+        const remapped = {};
+        for (const [key, val] of Object.entries(oldEdits || {})) {
+          const sep = key.indexOf(':');
+          if (sep === -1) continue;
+          const oldCh = Number(key.slice(0, sep));
+          const pIdx = key.slice(sep + 1);
+          const targetCh = oldToNew.has(oldCh)
+            ? oldToNew.get(oldCh)
+            : (fallbackToSameIdx ? oldCh : -1);
+          if (targetCh >= 0 && targetCh < maxChLen) {
+            remapped[`${targetCh}:${pIdx}`] = val;
+          }
+        }
+        return remapped;
+      }
+
+      function mergeChaptersInOrder(existingChapters, chaptersToAdd) {
+        const base = existingChapters.map((c, oldIdx) => ({ ch: c, oldIdx, num: getChapterOrderNumber(c) }));
+        const toAdd = chaptersToAdd.map((c, addIdx) => ({ ch: c, addIdx, num: getChapterOrderNumber(c) }));
+
+        const buildIdentityResult = () => {
+          const oldToNew = new Map();
+          const finalChapters = base.map((entry, idx) => {
+            oldToNew.set(entry.oldIdx, idx);
+            return Object.assign({}, entry.ch, { index: idx });
+          });
+          toAdd.forEach((entry, i) => {
+            finalChapters.push(Object.assign({}, entry.ch, { index: base.length + i }));
+          });
+          return {
+            finalChapters,
+            oldToNew,
+            insertedBeforeEndCount: 0,
+            insertedAtEndCount: toAdd.length
+          };
+        };
+
+        if (!toAdd.length) return buildIdentityResult();
+
+        // Only auto-slot when the existing book's numbered chapters are monotonically non-decreasing
+        // (avoids mis-slotting multi-volume books whose chapter numbers reset from Vol 1 -> Vol 2).
+        const numberedBase = [];
+        let prevNum = -Infinity;
+        for (let i = 0; i < base.length; i++) {
+          const n = base[i].num;
+          if (n === null) continue;
+          if (n < prevNum) return buildIdentityResult();
+          prevNum = n;
+          numberedBase.push({ baseIdx: i, num: n });
+        }
+
+        if (!numberedBase.length || !toAdd.some((entry) => entry.num !== null)) {
+          return buildIdentityResult();
+        }
+
+        // Bucket incoming chapters into insertion slots:
+        // slot 0..base.length-1 => insert right BEFORE base[slot]
+        // slot base.length      => append at the end (after all existing chapters)
+        const buckets = Array.from({ length: base.length + 1 }, () => []);
+        let currentSlot = base.length;
+        let insertedBeforeEndCount = 0;
+        let insertedAtEndCount = 0;
+
+        for (const entry of toAdd) {
+          let slot = base.length;
+          if (entry.num !== null) {
+            let nextIdxInNumbered = -1;
+            for (let k = 0; k < numberedBase.length; k++) {
+              if (numberedBase[k].num > entry.num) {
+                nextIdxInNumbered = k;
+                break;
+              }
+            }
+            if (nextIdxInNumbered === -1) {
+              slot = base.length;
+            } else if (nextIdxInNumbered === 0) {
+              // Smaller than first existing numbered chapter (e.g., missing Ch 1..9 before Ch 10):
+              // keeps Prologue / front matter ahead of the inserted chapters.
+              slot = numberedBase[0].baseIdx;
+            } else {
+              // Between prevNumbered and nextNumbered (e.g., Ch 21..35 between Ch 20 and Ch 36):
+              // keeps any Volume divider attached to nextNumbered.
+              slot = numberedBase[nextIdxInNumbered - 1].baseIdx + 1;
+            }
+            currentSlot = slot;
+          } else {
+            // Unnumbered interlude/bonus follows the preceding incoming chapter's slot.
+            slot = currentSlot;
+          }
+          if (slot < base.length) insertedBeforeEndCount += 1;
+          else insertedAtEndCount += 1;
+          buckets[slot].push(entry);
+        }
+
+        const finalEntries = [];
+        for (let slot = 0; slot <= base.length; slot++) {
+          const bucket = buckets[slot];
+          if (bucket.length > 1) {
+            const runs = [];
+            for (const item of bucket) {
+              if (item.num !== null || runs.length === 0) {
+                runs.push({ num: item.num, firstAddIdx: item.addIdx, items: [item] });
+              } else {
+                runs[runs.length - 1].items.push(item);
+              }
+            }
+            const hasLeadingUnnumbered = runs.length > 0 && runs[0].num === null;
+            const headRuns = hasLeadingUnnumbered ? [runs[0]] : [];
+            const sortableRuns = hasLeadingUnnumbered ? runs.slice(1) : runs;
+            sortableRuns.sort((a, b) => (a.num !== b.num ? a.num - b.num : a.firstAddIdx - b.firstAddIdx));
+            for (const run of headRuns.concat(sortableRuns)) {
+              for (const item of run.items) {
+                finalEntries.push({ ch: item.ch, oldIdx: -1 });
+              }
+            }
+          } else if (bucket.length === 1) {
+            finalEntries.push({ ch: bucket[0].ch, oldIdx: -1 });
+          }
+
+          if (slot < base.length) {
+            finalEntries.push({ ch: base[slot].ch, oldIdx: base[slot].oldIdx });
+          }
+        }
+
+        const oldToNew = new Map();
+        const finalChapters = finalEntries.map((entry, newIdx) => {
+          if (entry.oldIdx >= 0) oldToNew.set(entry.oldIdx, newIdx);
+          return Object.assign({}, entry.ch, { index: newIdx });
+        });
+        return { finalChapters, oldToNew, insertedBeforeEndCount, insertedAtEndCount };
       }
 
       function analyzeBookUpdate(existingBook, incomingBook) {
@@ -4507,6 +4693,8 @@ ${spineItems.join('\n')}
           }
         });
 
+        const appendPreview = mergeChaptersInOrder(oldChs, chaptersToAppend);
+
         const firstMatchesExistingStart = oldToNew.get(0) === 0;
         const modeSuggestion = (
           (newChs.length < oldChs.length && chaptersToAppend.length > 0) ||
@@ -4525,7 +4713,9 @@ ${spineItems.join('\n')}
           totalEdits: editsKeys.length,
           chaptersToAppend,
           skippedDuplicates,
-          appendTotalCount: oldChs.length + chaptersToAppend.length
+          appendTotalCount: oldChs.length + chaptersToAppend.length,
+          insertedBeforeEndCount: appendPreview.insertedBeforeEndCount,
+          insertedAtEndCount: appendPreview.insertedAtEndCount
         };
       }
 
@@ -4553,35 +4743,49 @@ ${spineItems.join('\n')}
           const existingChapters = Array.isArray(existingBook.chapters) && existingBook.chapters.length
             ? existingBook.chapters
             : await Storage.getBookChapters(existingBook.id);
-          const baseChs = existingChapters.map((c, idx) => Object.assign({}, c, { index: idx }));
-          const added = analysis.chaptersToAppend.map((c, i) => Object.assign({}, c, { index: baseChs.length + i }));
-          const finalChapters = baseChs.concat(added);
-          if (added.length > 0) {
+          const merged = mergeChaptersInOrder(existingChapters, analysis.chaptersToAppend);
+          const finalChapters = merged.finalChapters;
+          const addedCount = analysis.chaptersToAppend.length;
+          if (addedCount > 0) {
             updated.hasAppendedChapters = true;
           }
+          const prevProgress = existingBook.progress || { chapterIndex: 0, scrollRatio: 0 };
+          const oldCurCh = Math.max(0, Math.min(existingChapters.length - 1, prevProgress.chapterIndex || 0));
+          const remappedCurCh = merged.oldToNew.has(oldCurCh)
+            ? merged.oldToNew.get(oldCurCh)
+            : Math.min(oldCurCh, Math.max(0, finalChapters.length - 1));
           updated.chapterCount = finalChapters.length;
           updated.chapterMeta = buildBookChapterMetaList(finalChapters);
-          updated.progress = Object.assign({}, existingBook.progress || { chapterIndex: 0, scrollRatio: 0 });
-          updated.paragraphEdits = Object.assign({}, existingBook.paragraphEdits || {});
+          updated.progress = Object.assign({}, prevProgress, {
+            chapterIndex: remappedCurCh,
+            updatedAt: now
+          });
+          updated.paragraphEdits = remapParagraphEdits(
+            existingBook.paragraphEdits,
+            merged.oldToNew,
+            finalChapters.length,
+            false
+          );
           updated.rules = Array.isArray(existingBook.rules) ? existingBook.rules.slice() : [];
           updated.updatedAt = now;
-          return { book: stripBookForMeta(updated), chapters: finalChapters, analysis, addedCount: added.length };
+          return {
+            book: stripBookForMeta(updated),
+            chapters: finalChapters,
+            analysis,
+            addedCount,
+            insertedBeforeEndCount: merged.insertedBeforeEndCount,
+            insertedAtEndCount: merged.insertedAtEndCount
+          };
         }
 
         // mode === 'replace' (never stores rawEpubBuffer!)
         const incomingChs = Array.isArray(incomingBook.chapters) ? incomingBook.chapters : [];
-        const remappedEdits = {};
-        const oldEdits = existingBook.paragraphEdits || {};
-        for (const [key, val] of Object.entries(oldEdits)) {
-          const sep = key.indexOf(':');
-          if (sep === -1) continue;
-          const oldCh = Number(key.slice(0, sep));
-          const pIdx = key.slice(sep + 1);
-          const targetCh = analysis.oldToNew.has(oldCh) ? analysis.oldToNew.get(oldCh) : oldCh;
-          if (targetCh >= 0 && targetCh < incomingChs.length) {
-            remappedEdits[`${targetCh}:${pIdx}`] = val;
-          }
-        }
+        const remappedEdits = remapParagraphEdits(
+          existingBook.paragraphEdits,
+          analysis.oldToNew,
+          incomingChs.length,
+          true
+        );
 
         const finalChapters = incomingChs.map((c, idx) => Object.assign({}, c, { index: idx }));
         updated.chapterCount = finalChapters.length;
@@ -4619,7 +4823,7 @@ ${spineItems.join('\n')}
           btn.style.backgroundColor = active ? 'var(--accent-soft)' : 'var(--bg-surface)';
         }
         el.btnApplyUpdate.textContent = mode === 'append'
-          ? 'Append Chapters'
+          ? (State.updateAnalysis && State.updateAnalysis.insertedBeforeEndCount > 0 ? 'Insert Chapters' : 'Append Chapters')
           : (mode === 'separate' ? 'Add as New Copy' : 'Replace & Sync');
         el.btnApplyUpdate.disabled = (
           mode === 'append' && State.updateAnalysis && State.updateAnalysis.chaptersToAppend.length === 0
@@ -4647,7 +4851,16 @@ ${spineItems.join('\n')}
         el.descUpdateReplace.textContent = `Updates chapter list to ${analysis.newCount} ch.${shiftNote} Keeps all rules & ${analysis.preservedEdits}/${analysis.totalEdits} edited paragraphs.`;
 
         if (analysis.chaptersToAppend.length > 0) {
-          el.descUpdateAppend.textContent = `Keeps Ch 1–${analysis.oldCount} untouched and adds ${analysis.chaptersToAppend.length} new chapter${analysis.chaptersToAppend.length === 1 ? '' : 's'} (${analysis.skippedDuplicates} duplicate${analysis.skippedDuplicates === 1 ? '' : 's'} skipped) → ${analysis.appendTotalCount} total chapters.`;
+          const addLen = analysis.chaptersToAppend.length;
+          const addWord = addLen === 1 ? '' : 's';
+          const dupWord = analysis.skippedDuplicates === 1 ? '' : 's';
+          if (analysis.insertedBeforeEndCount > 0 && analysis.insertedAtEndCount > 0) {
+            el.descUpdateAppend.textContent = `Adds ${addLen} new chapter${addWord} (${analysis.insertedBeforeEndCount} slotted into gaps, ${analysis.insertedAtEndCount} at end; ${analysis.skippedDuplicates} duplicate${dupWord} skipped) → ${analysis.appendTotalCount} total chapters. Keeps reading spot & edits aligned.`;
+          } else if (analysis.insertedBeforeEndCount > 0) {
+            el.descUpdateAppend.textContent = `Inserts ${addLen} missing chapter${addWord} into place in order (${analysis.skippedDuplicates} duplicate${dupWord} skipped) → ${analysis.appendTotalCount} total chapters. Keeps reading spot & edits aligned.`;
+          } else {
+            el.descUpdateAppend.textContent = `Keeps Ch 1–${analysis.oldCount} untouched and adds ${addLen} new chapter${addWord} (${analysis.skippedDuplicates} duplicate${dupWord} skipped) → ${analysis.appendTotalCount} total chapters.`;
+          }
           el.btnUpdateModeAppend.disabled = false;
           el.btnUpdateModeAppend.style.opacity = '1';
         } else {
@@ -4784,7 +4997,9 @@ ${spineItems.join('\n')}
             : 'No chapters';
         }
 
-        const meta = getBookChapterMeta(book).items;
+        const metaInfo = getBookChapterMeta(book);
+        const meta = metaInfo.items;
+        const missingBefore = metaInfo.missingBefore;
         const labels = getScopedChapterLabels(book, winStart, winEnd, currentIdx, compiledRulesOpt).list;
         const versionKey = `${book.rulesVersion || 1}:g${State.globalRulesVersion || 1}`;
         const frag = document.createDocumentFragment();
@@ -4806,6 +5021,15 @@ ${spineItems.join('\n')}
             divider.textContent = item.displayLabel;
             frag.appendChild(divider);
             continue;
+          }
+          const missingGap = missingBefore && missingBefore.get(idx);
+          if (missingGap) {
+            const gapDiv = document.createElement('div');
+            gapDiv.className = 'px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider muted border-b bdr';
+            gapDiv.style.borderBottomStyle = 'dashed';
+            gapDiv.style.opacity = '0.85';
+            gapDiv.textContent = missingGap.label;
+            frag.appendChild(gapDiv);
           }
 
           const btn = document.createElement('button');
@@ -5337,7 +5561,9 @@ ${spineItems.join('\n')}
           chFrag.appendChild(prevBtn);
         }
 
-        const detailMeta = getBookChapterMeta(book).items;
+        const detailMetaInfo = getBookChapterMeta(book);
+        const detailMeta = detailMetaInfo.items;
+        const detailMissingBefore = detailMetaInfo.missingBefore;
         const detailLabels = getScopedChapterLabels(book, dStart, dEnd, prog.chIdx).list;
         for (let idx = dStart; idx <= dEnd; idx++) {
           const item = detailMeta[idx];
@@ -5347,6 +5573,15 @@ ${spineItems.join('\n')}
             divider.textContent = item.displayLabel;
             chFrag.appendChild(divider);
             continue;
+          }
+          const missingGap = detailMissingBefore && detailMissingBefore.get(idx);
+          if (missingGap) {
+            const gapDiv = document.createElement('div');
+            gapDiv.className = 'px-2 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider muted border-b bdr';
+            gapDiv.style.borderBottomStyle = 'dashed';
+            gapDiv.style.opacity = '0.85';
+            gapDiv.textContent = missingGap.label;
+            chFrag.appendChild(gapDiv);
           }
 
           const row = document.createElement('button');
@@ -8308,7 +8543,11 @@ ${spineItems.join('\n')}
         const totalUpdated = getBookChapterCount(savedMeta);
         const curCh = (savedMeta.progress ? savedMeta.progress.chapterIndex : 0) + 1;
         if (mode === 'append') {
-          showToast(`Added ${result.addedCount} chapter${result.addedCount === 1 ? '' : 's'} → ${totalUpdated} total (kept Ch ${curCh})`);
+          if (result.insertedBeforeEndCount > 0) {
+            showToast(`Inserted ${result.addedCount} chapter${result.addedCount === 1 ? '' : 's'} in order → ${totalUpdated} total (kept Ch ${curCh})`);
+          } else {
+            showToast(`Added ${result.addedCount} chapter${result.addedCount === 1 ? '' : 's'} → ${totalUpdated} total (kept Ch ${curCh})`);
+          }
         } else {
           showToast(`Updated "${savedMeta.title}" (${totalUpdated} ch) • Kept Ch ${curCh} & rules`);
         }
