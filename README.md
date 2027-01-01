@@ -11,26 +11,21 @@ A lightweight, zero-backend, local-first ebook reader. No accounts. No tracking.
 <table>
   <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/library-home.jpg" width="220" alt="Library Home with custom sections, poster covers, and unread badges" /><br />
-      <sub><strong>Library Home</strong><br />Custom sections, swipeable tabs, poster covers, unread badges</sub>
+      <img src="docs/screenshots/library-home.jpg" width="220" alt="Library Home" />
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/library-menu.jpg" width="220" alt="Quick cover menu" /><br />
-      <sub><strong>Quick Cover Menu (<code>⋮</code>)</strong><br />Read, details, move section, update, cover, edit, remove</sub>
+      <img src="docs/screenshots/library-menu.jpg" width="220" alt="Quick cover menu" />
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/novel-chapters.jpg" width="220" alt="Novel Detail and Chapters list" /><br />
-      <sub><strong>Novel Detail &amp; Chapters</strong><br /><code>VOLUME 1</code> headers, <code>Go #</code> jump, Update / Append</sub>
+      <img src="docs/screenshots/novel-chapters.jpg" width="220" alt="Novel Detail and Chapters" />
     </td>
   </tr>
   <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/live-word-rules.jpg" width="220" alt="Live Word Rules editor" /><br />
-      <sub><strong>Live Word Rules</strong><br /><code>Lao Lu / Lu Jin / Old Lu → Gu Chen</code>, Smart Guard</sub>
+      <img src="docs/screenshots/live-word-rules.jpg" width="220" alt="Live Word Rules" />
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/settings.jpg" width="220" alt="Compact Settings and Backup sheet" /><br />
-      <sub><strong>Compact Settings &amp; Backup</strong><br /><code>Display</code> / <code>Editing</code> tabs, <code>Font Type</code>, <code>.zip</code> backup</sub>
+      <img src="docs/screenshots/settings.jpg" width="220" alt="Settings and Backup" />
     </td>
     <td align="center" valign="top">&nbsp;</td>
   </tr>
