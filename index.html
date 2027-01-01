@@ -31,6 +31,7 @@
       --accent: #b45309;
       --accent-soft: #fef3c7;
       --highlight-bg: rgba(245, 158, 11, 0.22);
+      --rule-hit-color: #ea580c;
       --edited-border: #d97706;
     }
     [data-theme="sepia"] {
@@ -43,6 +44,7 @@
       --accent: #9a3412;
       --accent-soft: #fde68a;
       --highlight-bg: rgba(217, 119, 6, 0.24);
+      --rule-hit-color: #c2410c;
       --edited-border: #b45309;
     }
     [data-theme="dark"] {
@@ -55,6 +57,7 @@
       --accent: #f59e0b;
       --accent-soft: rgba(245, 158, 11, 0.16);
       --highlight-bg: rgba(245, 158, 11, 0.25);
+      --rule-hit-color: #f97316;
       --edited-border: #f59e0b;
     }
 
@@ -111,10 +114,7 @@
     }
 
     .rule-hit {
-      background-color: var(--highlight-bg);
-      border-radius: 0.2rem;
-      padding: 0 0.12rem;
-      border-bottom: 1px dashed var(--accent);
+      color: var(--rule-hit-color);
       cursor: pointer;
     }
     .rule-hit-plain {
@@ -785,8 +785,11 @@
       background: rgba(255, 255, 255, 0.14);
     }
 
-    /* 3-square chapter title selector (□ □ □ Title) */
-    .title-pick-box {
+    /* 3-square chapter title selector (□ □ □ Title) & matching checkbox */
+    .title-pick-box,
+    .nreader-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
       width: 15px;
       height: 15px;
       border-radius: 4px;
@@ -797,14 +800,17 @@
       justify-content: center;
       cursor: pointer;
       padding: 0;
+      margin: 0;
       flex-shrink: 0;
       transition: background-color 0.14s ease, border-color 0.14s ease;
     }
-    .title-pick-box.is-checked {
+    .title-pick-box.is-checked,
+    .nreader-checkbox:checked {
       background-color: var(--accent);
       border-color: var(--accent);
     }
-    .title-pick-box.is-checked::after {
+    .title-pick-box.is-checked::after,
+    .nreader-checkbox:checked::after {
       content: '';
       width: 4px;
       height: 8px;
@@ -1074,23 +1080,21 @@
   <main id="reader-main" class="hidden flex-1 px-4 sm:px-8 pt-6 pb-28">
     <div class="reader-prose">
       <!-- Quick Live Window & Stats Strip -->
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b bdr text-xs muted">
-        <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b bdr text-xs muted" style="margin-bottom: 18px; padding-bottom: 9px;">
+        <div class="flex items-center gap-2 shrink-0">
           <span id="chapter-counter-pill" class="px-2 py-0.5 rounded-full subtle font-medium" style="color: var(--text-main)">Chapter 1 of 12</span>
           <span id="chapter-hits-pill" class="hidden px-2 py-0.5 rounded-full font-medium" style="background: var(--accent-soft); color: var(--accent)">0 live changes</span>
         </div>
-        <div class="flex flex-col items-start gap-1.5">
-          <div id="title-pick-group" class="inline-flex items-center gap-1.5 select-none" role="group" aria-label="Choose chapter title to display">
-            <button type="button" class="title-pick-box" data-title-pick="1" aria-pressed="false" aria-label="Show only 1st title" title="Show only 1st title"></button>
-            <button type="button" class="title-pick-box" data-title-pick="2" aria-pressed="false" aria-label="Show only 2nd title" title="Show only 2nd title"></button>
-            <button type="button" class="title-pick-box" data-title-pick="3" aria-pressed="false" aria-label="Show only 3rd title" title="Show only 3rd title"></button>
-            <span>Title</span>
-          </div>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input id="toggle-highlight-hits" type="checkbox" checked class="rounded accent-amber-600" />
-            <span>Highlight replaced words</span>
-          </label>
+        <div id="title-pick-group" class="inline-flex items-center gap-1.5 select-none shrink-0" role="group" aria-label="Choose chapter title to display">
+          <button type="button" class="title-pick-box" data-title-pick="1" aria-pressed="false" aria-label="Show only 1st title" title="Show only 1st title"></button>
+          <button type="button" class="title-pick-box" data-title-pick="2" aria-pressed="false" aria-label="Show only 2nd title" title="Show only 2nd title"></button>
+          <button type="button" class="title-pick-box" data-title-pick="3" aria-pressed="false" aria-label="Show only 3rd title" title="Show only 3rd title"></button>
+          <span>Title</span>
         </div>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Highlight replaced words">
+          <input id="toggle-highlight-hits" type="checkbox" checked class="nreader-checkbox" />
+          <span>Highlight<span class="hidden sm:inline"> replaced words</span></span>
+        </label>
       </div>
 
       <!-- Chapter Heading -->
@@ -1425,7 +1429,7 @@
           </label>
           <label class="flex items-center justify-between cursor-pointer select-none muted">
             <span>Highlight replaced words</span>
-            <input id="toggle-highlight-settings" type="checkbox" checked class="w-4 h-4 rounded accent-amber-600" />
+            <input id="toggle-highlight-settings" type="checkbox" checked class="nreader-checkbox" />
           </label>
         </div>
 
@@ -1766,7 +1770,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.5.3';
+      const APP_VERSION = '1.5.4';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
