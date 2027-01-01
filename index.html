@@ -702,6 +702,117 @@
       }
     }
 
+    /* Android call-log style swipe-right to delete chapter */
+    .ch-swipe-row {
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .ch-swipe-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      background-color: #dc2626;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      padding-left: 16px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-align: left;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.14s ease;
+    }
+    .ch-swipe-row.is-swiping .ch-swipe-bg,
+    .ch-swipe-row.is-open .ch-swipe-bg,
+    .ch-swipe-row.is-deleting .ch-swipe-bg {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .ch-swipe-front {
+      position: relative;
+      z-index: 1;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .ch-swipe-row.is-swiping .ch-swipe-front {
+      transition: none;
+    }
+    .ch-swipe-row.is-open .ch-swipe-front {
+      transform: translateX(88px);
+    }
+    .ch-swipe-row.is-deleting .ch-swipe-front {
+      transform: translateX(110%) !important;
+      transition: transform 0.2s ease-in;
+    }
+    .ch-swipe-row.is-deleting {
+      max-height: 0 !important;
+      opacity: 0;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      transition: max-height 0.22s ease 0.14s, opacity 0.18s ease 0.14s;
+    }
+    .toast-has-undo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: calc(100vw - 24px);
+    }
+    .toast-undo-btn {
+      padding: 2px 10px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      background: transparent;
+      color: #fbbf24;
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toast-undo-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* 3-square chapter title selector (□ □ □ Title) */
+    .title-pick-box {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.5px solid var(--text-muted);
+      background-color: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .title-pick-box.is-checked {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+    .title-pick-box.is-checked::after {
+      content: '';
+      width: 4px;
+      height: 8px;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+      transform: rotate(45deg) translate(-0.5px, -1px);
+    }
+
     /* Custom subtle scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -968,7 +1079,13 @@
           <span id="chapter-counter-pill" class="px-2 py-0.5 rounded-full subtle font-medium" style="color: var(--text-main)">Chapter 1 of 12</span>
           <span id="chapter-hits-pill" class="hidden px-2 py-0.5 rounded-full font-medium" style="background: var(--accent-soft); color: var(--accent)">0 live changes</span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-col items-start gap-1.5">
+          <div id="title-pick-group" class="inline-flex items-center gap-1.5 select-none" role="group" aria-label="Choose chapter title to display">
+            <button type="button" class="title-pick-box" data-title-pick="1" aria-pressed="false" aria-label="Show only 1st title" title="Show only 1st title"></button>
+            <button type="button" class="title-pick-box" data-title-pick="2" aria-pressed="false" aria-label="Show only 2nd title" title="Show only 2nd title"></button>
+            <button type="button" class="title-pick-box" data-title-pick="3" aria-pressed="false" aria-label="Show only 3rd title" title="Show only 3rd title"></button>
+            <span>Title</span>
+          </div>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
             <input id="toggle-highlight-hits" type="checkbox" checked class="rounded accent-amber-600" />
             <span>Highlight replaced words</span>
@@ -1649,7 +1766,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.5.2';
+      const APP_VERSION = '1.5.3';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -1785,6 +1902,7 @@
           rulesVersion: Number(book.rulesVersion) || 1,
           paragraphEdits: (book.paragraphEdits && typeof book.paragraphEdits === 'object') ? book.paragraphEdits : {},
           hasAppendedChapters: Boolean(book.hasAppendedChapters),
+          titlePick: [0, 1, 2, 3].includes(Number(book.titlePick)) ? Number(book.titlePick) : 0,
           createdAt: Number(book.createdAt) || Date.now(),
           updatedAt: Number(book.updatedAt) || Number(book.createdAt) || Date.now(),
           lastOpenedAt: Number(book.lastOpenedAt) || 0,
@@ -3334,6 +3452,7 @@ ${spineItems.join('\n')}
         chapterCounterPill: document.getElementById('chapter-counter-pill'),
         chapterHitsPill: document.getElementById('chapter-hits-pill'),
         toggleHighlightHits: document.getElementById('toggle-highlight-hits'),
+        titlePickGroup: document.getElementById('title-pick-group'),
         chapterTitle: document.getElementById('chapter-title'),
         chapterContent: document.getElementById('chapter-content'),
         onboardingTip: document.getElementById('onboarding-tip'),
@@ -3484,12 +3603,41 @@ ${spineItems.join('\n')}
       };
 
       function showToast(msg) {
+        el.toast.classList.remove('toast-has-undo');
         el.toast.textContent = msg;
         el.toast.classList.remove('hidden');
         if (State.toastTimer) clearTimeout(State.toastTimer);
         State.toastTimer = setTimeout(() => {
           el.toast.classList.add('hidden');
         }, 2600);
+      }
+
+      function showUndoToast(msg, onUndo, durationMs = 5500) {
+        el.toast.textContent = '';
+        el.toast.classList.add('toast-has-undo');
+        const txt = document.createElement('span');
+        txt.style.overflow = 'hidden';
+        txt.style.textOverflow = 'ellipsis';
+        txt.style.whiteSpace = 'nowrap';
+        txt.textContent = msg;
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'toast-undo-btn';
+        undoBtn.textContent = 'Undo';
+        undoBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (State.toastTimer) clearTimeout(State.toastTimer);
+          el.toast.classList.add('hidden');
+          el.toast.classList.remove('toast-has-undo');
+          if (typeof onUndo === 'function') onUndo();
+        });
+        el.toast.append(txt, undoBtn);
+        el.toast.classList.remove('hidden');
+        if (State.toastTimer) clearTimeout(State.toastTimer);
+        State.toastTimer = setTimeout(() => {
+          el.toast.classList.add('hidden');
+          el.toast.classList.remove('toast-has-undo');
+        }, durationMs);
       }
 
       function askConfirm(message, onOk, opts) {
@@ -3694,6 +3842,10 @@ ${spineItems.join('\n')}
         const chTitleProcessed = (scopedLabels.rawRuled && scopedLabels.rawRuled.has(chIdx))
           ? scopedLabels.rawRuled.get(chIdx)
           : applyRulesToString(ch.title, null, false, getCompiledRules()).text;
+        State.currentChapterRawTitle = ch.title || '';
+        State.currentChapterRuledTitle = chTitleProcessed;
+        State.hiddenTitlePIdxs = new Set();
+        syncTitlePickUI(book.titlePick || 0);
         el.chapterTitle.textContent = chTitleProcessed;
 
         // Bottom nav controls (end-of-chapter bar + floating double-tap bar)
@@ -3730,6 +3882,7 @@ ${spineItems.join('\n')}
           el.chapterHitsPill.classList.add('hidden');
         }
 
+        applyCurrentTitlePick(book, entry);
         renderParagraphs(entry);
 
         // Lazily rebuild closed drawers on open
@@ -3781,9 +3934,80 @@ ${spineItems.join('\n')}
         return { edited, deleted, total: edited + deleted };
       }
 
+      function detectDuplicateTitleItems(rawTitle, items) {
+        const bodyTitles = [];
+        if (!Array.isArray(items) || !items.length) return bodyTitles;
+        const headExp = parseExplicitChapterTitle(rawTitle);
+        const headNorm = normalizeFingerprintText(headExp ? headExp.cleanTitle : rawTitle);
+        let inspected = 0;
+        for (let i = 0; i < items.length && bodyTitles.length < 2 && inspected < 3; i++) {
+          const item = items[i];
+          if (!item || item.isDeleted) continue;
+          inspected += 1;
+          const txt = String(item.baseText || '').replace(/\s+/g, ' ').trim();
+          if (!txt || txt.length > 140 || /["“”]/.test(txt)) break;
+          const pExp = parseExplicitChapterTitle(txt);
+          const sameNum = Boolean(headExp && pExp && pExp.num === headExp.num);
+          const pNorm = normalizeFingerprintText(pExp ? pExp.cleanTitle : txt);
+          const sameText = Boolean(headNorm && pNorm && pNorm.length >= 4 && pNorm === headNorm);
+          if (sameNum || sameText) {
+            bodyTitles.push({
+              pIdx: item.pIdx,
+              text: txt,
+              renderedText: item.renderedText || txt
+            });
+          } else {
+            break;
+          }
+        }
+        return bodyTitles;
+      }
+
+      function resolveTitlePick(rawTitle, processedTitle, items, pick) {
+        const mode = [0, 1, 2, 3].includes(Number(pick)) ? Number(pick) : 0;
+        if (mode === 0) {
+          return { headingText: processedTitle, hiddenPIdxs: new Set(), count: 1 };
+        }
+        const bodyTitles = detectDuplicateTitleItems(rawTitle, items);
+        const candidates = [{ text: processedTitle }].concat(
+          bodyTitles.map((bt) => ({ text: bt.renderedText || bt.text }))
+        );
+        const chosenIdx = Math.min(mode - 1, candidates.length - 1);
+        const hiddenPIdxs = new Set(bodyTitles.map((bt) => bt.pIdx));
+        return {
+          headingText: candidates[chosenIdx].text,
+          hiddenPIdxs,
+          count: candidates.length
+        };
+      }
+
+      function syncTitlePickUI(pick) {
+        if (!el.titlePickGroup) return;
+        const active = [0, 1, 2, 3].includes(Number(pick)) ? Number(pick) : 0;
+        el.titlePickGroup.querySelectorAll('[data-title-pick]').forEach((btn) => {
+          const isChecked = Number(btn.dataset.titlePick) === active;
+          btn.classList.toggle('is-checked', isChecked);
+          btn.setAttribute('aria-pressed', isChecked ? 'true' : 'false');
+        });
+      }
+
+      function applyCurrentTitlePick(book, entry) {
+        const pick = (book && [0, 1, 2, 3].includes(Number(book.titlePick))) ? Number(book.titlePick) : 0;
+        syncTitlePickUI(pick);
+        const resolved = resolveTitlePick(
+          State.currentChapterRawTitle || '',
+          State.currentChapterRuledTitle || '',
+          entry && entry.items,
+          pick
+        );
+        State.hiddenTitlePIdxs = resolved.hiddenPIdxs;
+        if (el.chapterTitle) el.chapterTitle.textContent = resolved.headingText;
+      }
+
       function renderParagraphs(entry) {
         const highlight = State.prefs.highlightHits;
         const editOn = Boolean(State.prefs.paragraphEditMode);
+        const hiddenTitles = State.hiddenTitlePIdxs || null;
         const hitClass = highlight ? 'rule-hit' : 'rule-hit-plain';
         State.currentChapterEntry = entry;
         const frag = document.createDocumentFragment();
@@ -3794,10 +4018,18 @@ ${spineItems.join('\n')}
           if (item.isDeleted && !editOn && State.editingParagraphIdx !== item.pIdx) {
             continue;
           }
+          // Hide unchosen duplicate chapter title lines non-destructively while reading
+          const isHiddenTitle = Boolean(hiddenTitles && hiddenTitles.has(item.pIdx));
+          if (isHiddenTitle && !editOn && State.editingParagraphIdx !== item.pIdx) {
+            continue;
+          }
 
           const wrap = document.createElement('div');
           wrap.className = 'para-block' + (item.isEdited ? ' is-edited' : '');
           wrap.dataset.pIdx = String(item.pIdx);
+          if (isHiddenTitle && editOn && State.editingParagraphIdx !== item.pIdx) {
+            wrap.style.opacity = '0.55';
+          }
 
           if (item.isDeleted && State.editingParagraphIdx !== item.pIdx) {
             const delBar = document.createElement('div');
@@ -3915,6 +4147,7 @@ ${spineItems.join('\n')}
         } else {
           el.chapterHitsPill.classList.add('hidden');
         }
+        applyCurrentTitlePick(book, entry);
         renderParagraphs(entry);
         State.rulesDrawerDirty = true;
       }
@@ -3964,10 +4197,16 @@ ${spineItems.join('\n')}
       function parseExplicitChapterTitle(rawTitle) {
         const raw = String(rawTitle || '').replace(/\s+/g, ' ').trim();
         if (!raw) return null;
-        // Handles "Chapter 1: Foo", "Ch. 21 - Foo", "#1 Chapter 1: Foo", "#4 Chapter 4 Bar"
-        const m = raw.match(/^(?:(?:#\s*\d+|\[\s*\d+\s*\])\s*[:.\-–—]?\s*)?(?:chapter|ch\.?)\s*(\d+)(?:\s*[:.\-–—]\s*|\s+|$)(.*)$/i);
+        // Handles "Chapter 1: Foo", "Ch. 21 - Foo", "#1 Chapter 1: Foo", "#12 Chapter 12, Foo",
+        // and possessive titles like "#16 Chapter 16's breakthrough" (keeps readable phrase).
+        const m = raw.match(/^(?:(?:#\s*\d+|\[\s*\d+\s*\])\s*[:.,;\-–—]?\s*)?(?:chapter|ch\.?)\s*(\d+)(?:(?:\s*[:.,;!?)\-–—]\s*|\s+|$)(.*)|(['’]s\b.*))$/i);
         if (!m) return null;
-        return { num: Number(m[1]), cleanTitle: (m[2] || '').trim() };
+        const num = Number(m[1]);
+        if (m[3]) {
+          const cleaned = raw.replace(/^(?:#\s*\d+|\[\s*\d+\s*\])\s*[:.,;\-–—]?\s*/i, '').trim();
+          return { num, cleanTitle: cleaned };
+        }
+        return { num, cleanTitle: (m[2] || '').trim() };
       }
 
       function isVolumeDividerTitle(rawTitle) {
@@ -4089,9 +4328,15 @@ ${spineItems.join('\n')}
 
         const missingBefore = new Map();
         let prevExplicitNum = null;
+        let unparsedChaptersBetween = 0;
         for (let idx = 0; idx < parsedList.length; idx++) {
           const exp = parsedList[idx].explicit;
-          if (!exp || !Number.isFinite(exp.num)) continue;
+          if (!exp || !Number.isFinite(exp.num)) {
+            if (prevExplicitNum !== null && items[idx] && items[idx].kind === 'chapter') {
+              unparsedChaptersBetween += 1;
+            }
+            continue;
+          }
           const n = Math.floor(exp.num);
           let from = 0;
           let to = -1;
@@ -4101,8 +4346,11 @@ ${spineItems.join('\n')}
               to = n - 1;
             }
           } else if (n > prevExplicitNum + 1) {
-            from = prevExplicitNum + 1;
-            to = n - 1;
+            const missingCount = n - prevExplicitNum - 1;
+            if (unparsedChaptersBetween < missingCount) {
+              from = prevExplicitNum + 1;
+              to = n - 1;
+            }
           }
           if (to >= from) {
             const count = to - from + 1;
@@ -4112,6 +4360,7 @@ ${spineItems.join('\n')}
             missingBefore.set(idx, { from, to, count, label });
           }
           prevExplicitNum = n;
+          unparsedChaptersBetween = 0;
         }
 
         return {
@@ -4456,7 +4705,7 @@ ${spineItems.join('\n')}
       function getChapterOrderNumber(ch) {
         const raw = String((ch && ch.title) || '').replace(/\s+/g, ' ').trim();
         if (!raw) return null;
-        const decMatch = raw.match(/^(?:(?:#\s*\d+|\[\s*\d+\s*\])\s*[:.\-–—]?\s*)?(?:chapter|ch\.?)\s*(\d+\.\d+)(?:\s*[:.\-–—]\s*|\s+|$)/i);
+        const decMatch = raw.match(/^(?:(?:#\s*\d+|\[\s*\d+\s*\])\s*[:.,;\-–—]?\s*)?(?:chapter|ch\.?)\s*(\d+\.\d+)(?:\s*[:.,;!?)\-–—]\s*|\s+|$)/i);
         if (decMatch) {
           const val = Number(decMatch[1]);
           return Number.isFinite(val) ? val : null;
@@ -5039,8 +5288,8 @@ ${spineItems.join('\n')}
           const cacheEntry = SlidingEngine.cache.get(`${book.id}:${idx}`);
           const isCachedFresh = cacheEntry && cacheEntry.version === versionKey;
 
-          btn.className = 'w-full text-left px-3 py-2.5 rounded-xl text-sm flex items-center justify-between gap-2 transition';
-          btn.style.backgroundColor = isCurrent ? 'var(--accent-soft)' : 'transparent';
+          btn.className = 'ch-swipe-front w-full text-left px-3 py-2.5 rounded-xl text-sm flex items-center justify-between gap-2 transition';
+          btn.style.backgroundColor = isCurrent ? 'var(--accent-soft)' : 'var(--bg-surface)';
           btn.style.color = isCurrent ? 'var(--accent)' : 'var(--text-main)';
           btn.style.fontWeight = isCurrent ? '600' : '400';
 
@@ -5064,7 +5313,7 @@ ${spineItems.join('\n')}
           }
 
           btn.append(titleSpan, badge);
-          frag.appendChild(btn);
+          frag.appendChild(wrapSwipeChapterRow(btn, idx));
         }
 
         if (winEnd < total - 1) {
@@ -5588,7 +5837,7 @@ ${spineItems.join('\n')}
           row.type = 'button';
           row.dataset.detailChIdx = String(idx);
           const isCur = idx === prog.chIdx && prog.hasStarted;
-          row.className = 'w-full text-left px-3.5 py-2.5 rounded-xl border bdr flex items-center justify-between gap-2 hover:opacity-90 transition';
+          row.className = 'ch-swipe-front w-full text-left px-3.5 py-2.5 rounded-xl border bdr flex items-center justify-between gap-2 hover:opacity-90 transition';
           row.style.backgroundColor = isCur ? 'var(--accent-soft)' : 'var(--bg-surface)';
           row.style.borderColor = isCur ? 'var(--accent)' : 'var(--border-color)';
 
@@ -5608,7 +5857,7 @@ ${spineItems.join('\n')}
           }
 
           row.append(left, right);
-          chFrag.appendChild(row);
+          chFrag.appendChild(wrapSwipeChapterRow(row, idx));
         }
 
         if (dEnd < totalDetailCh - 1) {
@@ -7523,6 +7772,303 @@ ${spineItems.join('\n')}
         });
       }
 
+      function wrapSwipeChapterRow(frontBtn, chIdx) {
+        const wrap = document.createElement('div');
+        wrap.className = 'ch-swipe-row';
+        wrap.dataset.swipeChIdx = String(chIdx);
+        const delBg = document.createElement('button');
+        delBg.type = 'button';
+        delBg.className = 'ch-swipe-bg';
+        delBg.dataset.chDelIdx = String(chIdx);
+        delBg.setAttribute('aria-label', `Delete chapter ${chIdx + 1}`);
+        delBg.textContent = '🗑 Delete';
+        wrap.append(delBg, frontBtn);
+        return wrap;
+      }
+
+      async function refreshViewsAfterChapterListChange(savedMeta, shouldReloadReader) {
+        const total = Math.max(0, getBookChapterCount(savedMeta));
+        const maxIdx = Math.max(0, total - 1);
+        if (State.chaptersWindow && State.chaptersWindow.bookId === savedMeta.id) {
+          State.chaptersWindow.start = Math.min(State.chaptersWindow.start, maxIdx);
+          State.chaptersWindow.end = Math.min(State.chaptersWindow.end, maxIdx);
+        }
+        if (State.detailChaptersWindow && State.detailChaptersWindow.bookId === savedMeta.id) {
+          State.detailChaptersWindow.start = Math.min(State.detailChaptersWindow.start, maxIdx);
+          State.detailChaptersWindow.end = Math.min(State.detailChaptersWindow.end, maxIdx);
+        }
+        if (State.activeView === 'detail' && State.detailBookId === savedMeta.id) {
+          renderDetailView();
+        } else if (State.activeView === 'library') {
+          renderLibraryView();
+        }
+        if (State.activeBook && State.activeBook.id === savedMeta.id) {
+          State.chaptersDrawerDirty = true;
+          if (el.drawerChaptersWrap && !el.drawerChaptersWrap.classList.contains('hidden') && !el.panelChapters.classList.contains('hidden')) {
+            renderChaptersList();
+          }
+          if (shouldReloadReader && State.activeView === 'reader') {
+            await renderActiveBook(false);
+            restoreReadingProgress(savedMeta);
+          } else if (State.activeView === 'reader') {
+            const cur = (savedMeta.progress && savedMeta.progress.chapterIndex) || 0;
+            const chMetaInfo = getBookChapterMeta(savedMeta);
+            const curMeta = chMetaInfo.items[cur];
+            const total = getBookChapterCount(savedMeta);
+            if (el.chapterCounterPill) {
+              if (curMeta && curMeta.kind === 'chapter' && chMetaInfo.totalStoryChapters > 0) {
+                el.chapterCounterPill.textContent = `Ch ${curMeta.num != null ? curMeta.num : curMeta.ordinal} of ${chMetaInfo.totalStoryChapters}`;
+              } else if (curMeta && (curMeta.kind === 'volume' || curMeta.kind === 'front')) {
+                el.chapterCounterPill.textContent = curMeta.shortLabel;
+              } else {
+                el.chapterCounterPill.textContent = `Chapter ${cur + 1} of ${total}`;
+              }
+            }
+            renderQuickJump(savedMeta, cur);
+          }
+        }
+        renderLibraryList();
+      }
+
+      async function deleteChapterAt(bookId, chIdx) {
+        const idxInBooks = State.books.findIndex((b) => b.id === bookId);
+        if (idxInBooks === -1) return false;
+        const book = State.books[idxInBooks];
+        const chapters = await Storage.getBookChapters(book.id);
+        if (!chapters.length || chIdx < 0 || chIdx >= chapters.length) return false;
+        if (chapters.length <= 1) {
+          showToast('Cannot delete the only chapter — delete the novel instead.');
+          return false;
+        }
+
+        const deletedChapter = Object.assign({}, chapters[chIdx]);
+        const prevProgress = Object.assign({}, book.progress || { chapterIndex: 0, scrollRatio: 0, paragraphIndex: 0 });
+        const prevEdits = Object.assign({}, book.paragraphEdits || {});
+        const prevHasAppended = Boolean(book.hasAppendedChapters);
+
+        const remaining = chapters.filter((_, i) => i !== chIdx).map((c, i) => Object.assign({}, c, { index: i }));
+        const oldToNew = new Map();
+        for (let i = 0; i < chapters.length; i++) {
+          if (i < chIdx) oldToNew.set(i, i);
+          else if (i > chIdx) oldToNew.set(i, i - 1);
+        }
+
+        const oldCurCh = Math.max(0, Math.min(chapters.length - 1, prevProgress.chapterIndex || 0));
+        let nextCurCh = oldCurCh;
+        let nextScrollRatio = prevProgress.scrollRatio;
+        let nextParaIdx = prevProgress.paragraphIndex;
+        if (oldCurCh === chIdx) {
+          nextCurCh = Math.min(chIdx, remaining.length - 1);
+          nextScrollRatio = 0;
+          nextParaIdx = 0;
+        } else if (oldCurCh > chIdx) {
+          nextCurCh = oldCurCh - 1;
+        }
+
+        const updated = Object.assign({}, book, {
+          chapterCount: remaining.length,
+          chapterMeta: buildBookChapterMetaList(remaining),
+          hasAppendedChapters: true,
+          titlePick: [0, 1, 2, 3].includes(Number(book.titlePick)) ? Number(book.titlePick) : 0,
+          paragraphEdits: remapParagraphEdits(prevEdits, oldToNew, remaining.length, false),
+          progress: Object.assign({}, prevProgress, {
+            chapterIndex: nextCurCh,
+            scrollRatio: nextScrollRatio,
+            paragraphIndex: nextParaIdx,
+            updatedAt: Date.now()
+          }),
+          updatedAt: Date.now()
+        });
+
+        const savedMeta = await Storage.saveBookWithChapters(updated, remaining);
+        State.books[idxInBooks] = savedMeta;
+        SlidingEngine.clearBook(savedMeta.id);
+        if (State.activeBook && State.activeBook.id === savedMeta.id) {
+          State.activeBook = savedMeta;
+        }
+        await refreshViewsAfterChapterListChange(savedMeta, oldCurCh === chIdx);
+
+        const cleanTitle = String(deletedChapter.title || `Ch ${chIdx + 1}`).replace(/\s+/g, ' ').trim();
+        const shortLabel = cleanTitle.length > 36 ? cleanTitle.slice(0, 35) + '…' : cleanTitle;
+        const undoSnap = {
+          bookId: savedMeta.id,
+          insertAt: chIdx,
+          chapter: deletedChapter,
+          prevProgress,
+          prevEdits,
+          prevHasAppended
+        };
+        showUndoToast(`Deleted "${shortLabel}"`, () => restoreDeletedChapter(undoSnap));
+        return true;
+      }
+
+      async function restoreDeletedChapter(snap) {
+        if (!snap) return;
+        const idxInBooks = State.books.findIndex((b) => b.id === snap.bookId);
+        if (idxInBooks === -1) return;
+        const book = State.books[idxInBooks];
+        const chapters = await Storage.getBookChapters(book.id);
+        const pos = Math.max(0, Math.min(snap.insertAt, chapters.length));
+        const restored = chapters.slice(0, pos)
+          .concat([snap.chapter], chapters.slice(pos))
+          .map((c, i) => Object.assign({}, c, { index: i }));
+        const updated = Object.assign({}, book, {
+          chapterCount: restored.length,
+          chapterMeta: buildBookChapterMetaList(restored),
+          hasAppendedChapters: snap.prevHasAppended,
+          paragraphEdits: Object.assign({}, snap.prevEdits),
+          progress: Object.assign({}, snap.prevProgress, { updatedAt: Date.now() }),
+          updatedAt: Date.now()
+        });
+        const savedMeta = await Storage.saveBookWithChapters(updated, restored);
+        State.books[idxInBooks] = savedMeta;
+        SlidingEngine.clearBook(savedMeta.id);
+        if (State.activeBook && State.activeBook.id === savedMeta.id) {
+          State.activeBook = savedMeta;
+        }
+        await refreshViewsAfterChapterListChange(savedMeta, true);
+        showToast('Chapter restored');
+      }
+
+      function attachChapterSwipeHandlers(container, getBookId) {
+        if (!container) return;
+        let drag = null;
+
+        const closeOtherOpenRows = (exceptRow) => {
+          container.querySelectorAll('.ch-swipe-row.is-open').forEach((r) => {
+            if (r !== exceptRow) {
+              r.classList.remove('is-open');
+              const f = r.querySelector('.ch-swipe-front');
+              if (f) f.style.transform = '';
+            }
+          });
+        };
+
+        const runAnimatedDelete = (row, chIdx) => {
+          if (!row || row.classList.contains('is-deleting')) return;
+          const bookId = getBookId();
+          if (!bookId) return;
+          const curBook = State.books.find((b) => b.id === bookId);
+          if (curBook && getBookChapterCount(curBook) <= 1) {
+            row.classList.remove('is-swiping', 'is-open');
+            const f = row.querySelector('.ch-swipe-front');
+            if (f) f.style.transform = '';
+            showToast('Cannot delete the only chapter — delete the novel instead.');
+            return;
+          }
+          row.style.maxHeight = `${row.offsetHeight}px`;
+          row.classList.remove('is-swiping', 'is-open');
+          row.classList.add('is-deleting');
+          setTimeout(() => { deleteChapterAt(bookId, chIdx); }, 240);
+        };
+
+        const onMove = (ev) => {
+          if (!drag || ev.pointerId !== drag.pointerId) return;
+          const dx = ev.clientX - drag.startX;
+          const dy = ev.clientY - drag.startY;
+          if (!drag.decided) {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+            if (Math.abs(dy) > Math.abs(dx) || (!drag.wasOpen && dx < 0)) {
+              onEnd(ev);
+              return;
+            }
+            drag.decided = true;
+            drag.moved = true;
+            drag.row.classList.add('is-swiping');
+            drag.row.classList.remove('is-open');
+            closeOtherOpenRows(drag.row);
+          }
+          const offset = Math.max(0, Math.min(drag.baseX + dx, drag.width));
+          drag.lastOffset = offset;
+          drag.front.style.transform = `translateX(${offset}px)`;
+        };
+
+        const onEnd = (ev) => {
+          if (!drag || (ev && ev.pointerId !== undefined && ev.pointerId !== drag.pointerId)) return;
+          const cur = drag;
+          drag = null;
+          document.removeEventListener('pointermove', onMove);
+          document.removeEventListener('pointerup', onEnd);
+          document.removeEventListener('pointercancel', onEnd);
+          if (!cur.decided) return;
+
+          cur.row.classList.remove('is-swiping');
+          cur.row.dataset.suppressClick = '1';
+          setTimeout(() => { delete cur.row.dataset.suppressClick; }, 260);
+
+          const fullThreshold = Math.max(150, cur.width * 0.48);
+          if (cur.lastOffset >= fullThreshold) {
+            runAnimatedDelete(cur.row, cur.chIdx);
+          } else if (cur.lastOffset >= 52) {
+            cur.front.style.transform = '';
+            cur.row.classList.add('is-open');
+          } else {
+            cur.front.style.transform = '';
+            cur.row.classList.remove('is-open');
+          }
+        };
+
+        container.addEventListener('pointerdown', (ev) => {
+          if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+          if (ev.target && ev.target.closest && ev.target.closest('[data-ch-del-idx]')) return;
+          const row = ev.target && ev.target.closest ? ev.target.closest('.ch-swipe-row') : null;
+          if (!row || row.classList.contains('is-deleting')) {
+            closeOtherOpenRows(null);
+            return;
+          }
+          const front = row.querySelector('.ch-swipe-front');
+          if (!front) return;
+          const wasOpen = row.classList.contains('is-open');
+          closeOtherOpenRows(row);
+          drag = {
+            pointerId: ev.pointerId,
+            row,
+            front,
+            chIdx: Number(row.dataset.swipeChIdx),
+            startX: ev.clientX,
+            startY: ev.clientY,
+            width: row.offsetWidth || 320,
+            wasOpen,
+            baseX: wasOpen ? 88 : 0,
+            lastOffset: wasOpen ? 88 : 0,
+            decided: false,
+            moved: false
+          };
+          document.addEventListener('pointermove', onMove);
+          document.addEventListener('pointerup', onEnd);
+          document.addEventListener('pointercancel', onEnd);
+        });
+
+        container.addEventListener('click', (ev) => {
+          const target = ev.target;
+          if (!target || !target.closest) return;
+          const delBtn = target.closest('[data-ch-del-idx]');
+          if (delBtn) {
+            ev.stopPropagation();
+            const row = delBtn.closest('.ch-swipe-row');
+            runAnimatedDelete(row, Number(delBtn.dataset.chDelIdx));
+            return;
+          }
+          const row = target.closest('.ch-swipe-row');
+          if (!row) return;
+          if (row.dataset.suppressClick === '1') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            delete row.dataset.suppressClick;
+            return;
+          }
+          if (row.classList.contains('is-open') || row.classList.contains('is-deleting')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (row.classList.contains('is-open')) {
+              row.classList.remove('is-open');
+              const f = row.querySelector('.ch-swipe-front');
+              if (f) f.style.transform = '';
+            }
+          }
+        }, true);
+      }
+
       el.detailPanelChapters.addEventListener('click', async (ev) => {
         const target = ev.target;
         if (!target || !target.closest) return;
@@ -7571,6 +8117,24 @@ ${spineItems.join('\n')}
         setView('reader');
       });
 
+      if (el.titlePickGroup) {
+        el.titlePickGroup.addEventListener('click', async (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest('[data-title-pick]') : null;
+          if (!btn || !State.activeBook) return;
+          const clicked = Number(btn.dataset.titlePick);
+          if (![1, 2, 3].includes(clicked)) return;
+          const book = State.activeBook;
+          const cur = [0, 1, 2, 3].includes(Number(book.titlePick)) ? Number(book.titlePick) : 0;
+          const next = cur === clicked ? 0 : clicked;
+          book.titlePick = next;
+          const idxInBooks = State.books.findIndex((b) => b.id === book.id);
+          if (idxInBooks !== -1) State.books[idxInBooks].titlePick = next;
+          applyCurrentTitlePick(book, State.currentChapterEntry);
+          if (State.currentChapterEntry) renderParagraphs(State.currentChapterEntry);
+          await Storage.saveBookMeta(book);
+        });
+      }
+
       el.chaptersList.addEventListener('click', (ev) => {
         const target = ev.target;
         if (!target || !target.closest) return;
@@ -7596,6 +8160,9 @@ ${spineItems.join('\n')}
         jumpToChapter(Number(btn.dataset.chIdx));
         closeChaptersDrawer();
       });
+
+      attachChapterSwipeHandlers(el.detailPanelChapters, () => State.detailBookId);
+      attachChapterSwipeHandlers(el.chaptersList, () => (State.activeBook ? State.activeBook.id : null));
 
       el.libraryViewGrid.addEventListener('click', (ev) => {
         const target = ev.target;
@@ -7987,6 +8554,7 @@ ${spineItems.join('\n')}
           format: fmt,
           sectionId: (typeof book.sectionId === 'string' && book.sectionId.trim()) ? book.sectionId.trim() : null,
           hasAppendedChapters: true,
+          titlePick: [0, 1, 2, 3].includes(Number(book.titlePick)) ? Number(book.titlePick) : 0,
           createdAt: Number(book.createdAt) || Date.now(),
           updatedAt: Number(book.updatedAt) || Date.now(),
           lastOpenedAt: Number(book.lastOpenedAt) || 0,
