@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nreader-shell-v24';
+const CACHE_NAME = 'nreader-shell-v25';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,9 +9,7 @@ const APP_SHELL = [
   './vendor/tailwind.css',
   './vendor/jszip.min.js',
   './vendor/nunito.css',
-  './vendor/nunito-400.woff2',
-  './vendor/nunito-600.woff2',
-  './vendor/nunito-700.woff2'
+  './vendor/nunito-400.woff2'
 ];
 
 self.addEventListener('install', (event) => {

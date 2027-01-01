@@ -153,17 +153,17 @@
     #reader-quick-home {
       position: fixed;
       top: max(0.75rem, calc(env(safe-area-inset-top) + 0.5rem));
-      left: 50%;
+      right: max(0.75rem, calc(env(safe-area-inset-right) + 0.5rem));
       z-index: 40;
       opacity: 0;
       pointer-events: none;
-      transform: translate(-50%, -18px);
+      transform: translateY(-18px);
       transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #reader-quick-home.is-visible {
       opacity: 1;
       pointer-events: auto;
-      transform: translate(-50%, 0);
+      transform: translateY(0);
     }
     #btn-quick-home {
       display: inline-flex;
@@ -1255,10 +1255,10 @@
           </div>
         </div>
 
-        <!-- Font Family (Horizontal scrollable pill strip) -->
+        <!-- Font Type (Horizontal scrollable pill strip) -->
         <div>
-          <div class="settings-section-label">Font Family</div>
-          <div class="font-strip" role="group" aria-label="Font family">
+          <div class="settings-section-label">Font Type</div>
+          <div class="font-strip" role="group" aria-label="Font type">
             <button type="button" data-font-choice="font-book" class="font-choice-btn font-book border bdr">Book Serif</button>
             <button type="button" data-font-choice="font-modern-serif" class="font-choice-btn font-modern-serif border bdr">Palatino</button>
             <button type="button" data-font-choice="font-sans-reader" class="font-choice-btn font-sans-reader border bdr">Clean Sans</button>
@@ -1649,7 +1649,7 @@
          1. SAFE STORAGE (IndexedDB with automatic in-memory fallback)
          ===================================================================== */
       // Single source of truth for displayed app version (kept in sync with package.json)
-      const APP_VERSION = '1.5.0';
+      const APP_VERSION = '1.5.1';
       // Keep legacy storage DB name so existing IndexedDB libraries migrate safely v1 -> v2
       const DB_NAME = 'NovelLiveDB_v1';
       const DB_VERSION = 2;
@@ -1674,6 +1674,29 @@
         return lead.slice(0, 180);
       }
 
+      function hashLeadText(str) {
+        if (!str) return '';
+        let h = 0x811c9dc5;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 0x01000193);
+        }
+        return (h >>> 0).toString(16).padStart(8, '0');
+      }
+
+      function getChapterLeadInfo(ch) {
+        if (ch && typeof ch.leadHash === 'string') {
+          return {
+            hash: ch.leadHash,
+            len: (typeof ch.leadLen === 'number' && Number.isFinite(ch.leadLen)) ? ch.leadLen : 0
+          };
+        }
+        const lead = (ch && typeof ch.leadNorm === 'string')
+          ? ch.leadNorm
+          : normalizeLeadFromParagraphs(ch && ch.paragraphs);
+        return { hash: hashLeadText(lead), len: lead.length };
+      }
+
       function buildSingleChapterMeta(ch, idx) {
         const title = String((ch && ch.title) || `Chapter ${idx + 1}`);
         const raw = title.replace(/\s+/g, ' ').trim();
@@ -1685,11 +1708,13 @@
           totalChars += String(paras[i] || '').trim().length;
         }
         const isBareVol = isVol && paras.length <= 3 && totalChars < 450;
+        const leadInfo = getChapterLeadInfo(ch);
         return {
           index: idx,
           title,
           isBareVol: Boolean(isBareVol),
-          leadNorm: (typeof (ch && ch.leadNorm) === 'string') ? ch.leadNorm : normalizeLeadFromParagraphs(paras)
+          leadHash: leadInfo.hash,
+          leadLen: leadInfo.len
         };
       }
 
@@ -1729,7 +1754,18 @@
       }
 
       function stripBookForMeta(book) {
-        const chapterMeta = getBookChapterMetaList(book);
+        const chapterMeta = getBookChapterMetaList(book).map((item, idx) => {
+          if (!item || typeof item !== 'object') return buildSingleChapterMeta(item, idx);
+          if (!('leadNorm' in item) && typeof item.leadHash === 'string' && typeof item.leadLen === 'number') return item;
+          const leadInfo = getChapterLeadInfo(item);
+          return {
+            index: typeof item.index === 'number' ? item.index : idx,
+            title: String(item.title || `Chapter ${idx + 1}`),
+            isBareVol: Boolean(item.isBareVol),
+            leadHash: leadInfo.hash,
+            leadLen: leadInfo.len
+          };
+        });
         const chapterCount = typeof book.chapterCount === 'number'
           ? Math.max(0, book.chapterCount)
           : chapterMeta.length;
@@ -3193,6 +3229,7 @@ ${spineItems.join('\n')}
         coverDraft: { type: 'none' },
         quickNavTimer: null,
         quickNavPaused: false,
+        qnavSelectDirty: false,
         lastReaderTapTime: 0,
         lastReaderTapX: 0,
         lastReaderTapY: 0,
@@ -4236,7 +4273,20 @@ ${spineItems.join('\n')}
         return { quick, list, rawRuled, ruleStart: ruleWin.ruleStart, ruleEnd: ruleWin.ruleEnd };
       }
 
-      function renderQuickJump(book, chIdx, compiledRulesOpt, precomputedLabelsOpt) {
+      const quickJumpState = new WeakMap();
+
+      function getQuickJumpLabel(book, metaList, meta, idx, ruleWin, ruledLabels) {
+        const item = meta[idx];
+        if (item && item.kind === 'volume') return item.displayLabel;
+        if (idx >= ruleWin.ruleStart && idx <= ruleWin.ruleEnd && ruledLabels.has(idx)) {
+          return ruledLabels.get(idx);
+        }
+        const c = metaList[idx] || { title: `Chapter ${idx + 1}` };
+        return formatChapterLabel(c, idx, c.title || '', 72, book);
+      }
+
+      function syncQuickJumpSelect(sel, book, chIdx, compiledRulesOpt, precomputedLabelsOpt) {
+        if (!sel || !book) return;
         const metaList = getBookChapterMetaList(book);
         const total = metaList.length;
         const meta = getBookChapterMeta(book).items;
@@ -4244,53 +4294,90 @@ ${spineItems.join('\n')}
         const ruledLabels = (precomputedLabelsOpt && precomputedLabelsOpt.quick)
           ? precomputedLabelsOpt.quick
           : getScopedChapterLabels(book, ruleWin.ruleStart, ruleWin.ruleEnd, chIdx, compiledRulesOpt).quick;
-        const selects = [el.chapterQuickJump, el.qnavChapterSelect].filter(Boolean);
-        if (!selects.length) return;
+        const firstTitle = total > 0 ? String((metaList[0] && metaList[0].title) || '') : '';
+        const lastTitle = total > 0 ? String((metaList[total - 1] && metaList[total - 1].title) || '') : '';
+        let hasVolumeDividers = 0;
+        for (let i = 0; i < meta.length; i++) {
+          if (meta[i] && meta[i].kind === 'volume') { hasVolumeDividers = 1; break; }
+        }
+        const sig = `${total}:${firstTitle}:${lastTitle}:${hasVolumeDividers}`;
+        const prev = quickJumpState.get(sel);
+        const prevBareVol = prev && meta[prev.chIdx] && meta[prev.chIdx].kind === 'volume' && meta[prev.chIdx].skipOnNav && prev.chIdx !== chIdx;
 
-        const frags = selects.map(() => document.createDocumentFragment());
-        const currentGroups = selects.map(() => null);
+        if (prev && prev.bookId === book.id && prev.sig === sig && !prevBareVol && prev.optionsByIdx.has(chIdx)) {
+          const ranges = [
+            [Math.max(0, prev.ruleStart), Math.min(total - 1, prev.ruleEnd)],
+            [Math.max(0, ruleWin.ruleStart), Math.min(total - 1, ruleWin.ruleEnd)]
+          ];
+          const seen = new Set();
+          for (let r = 0; r < ranges.length; r++) {
+            for (let idx = ranges[r][0]; idx <= ranges[r][1]; idx++) {
+              if (seen.has(idx)) continue;
+              seen.add(idx);
+              const opt = prev.optionsByIdx.get(idx);
+              if (!opt) continue;
+              const nextLabel = getQuickJumpLabel(book, metaList, meta, idx, ruleWin, ruledLabels);
+              if (opt.textContent !== nextLabel) opt.textContent = nextLabel;
+            }
+          }
+          sel.value = String(chIdx);
+          prev.chIdx = chIdx;
+          prev.ruleStart = ruleWin.ruleStart;
+          prev.ruleEnd = ruleWin.ruleEnd;
+          return;
+        }
 
+        const frag = document.createDocumentFragment();
+        const optionsByIdx = new Map();
+        let currentGroup = null;
         for (let idx = 0; idx < total; idx++) {
           const item = meta[idx];
           if (item && item.kind === 'volume') {
-            for (let s = 0; s < selects.length; s++) {
-              const og = document.createElement('optgroup');
-              og.label = item.displayLabel;
-              frags[s].appendChild(og);
-              currentGroups[s] = og;
-            }
+            const og = document.createElement('optgroup');
+            og.label = item.displayLabel;
+            frag.appendChild(og);
+            currentGroup = og;
             if (!item.skipOnNav || idx === chIdx) {
-              for (let s = 0; s < selects.length; s++) {
-                const opt = document.createElement('option');
-                opt.value = String(idx);
-                opt.textContent = item.displayLabel;
-                if (idx === chIdx) opt.selected = true;
-                (currentGroups[s] || frags[s]).appendChild(opt);
-              }
+              const opt = document.createElement('option');
+              opt.value = String(idx);
+              opt.textContent = item.displayLabel;
+              if (idx === chIdx) opt.selected = true;
+              currentGroup.appendChild(opt);
+              optionsByIdx.set(idx, opt);
             }
             continue;
           }
-
-          // Word rules stay strictly scoped to [N-20 .. N+30]; outside uses clean raw formatted titles with 0 regexes and no cache bloat
-          let label;
-          if (idx >= ruleWin.ruleStart && idx <= ruleWin.ruleEnd && ruledLabels.has(idx)) {
-            label = ruledLabels.get(idx);
-          } else {
-            const c = metaList[idx] || { title: `Chapter ${idx + 1}` };
-            label = formatChapterLabel(c, idx, c.title || '', 72, book);
-          }
-          for (let s = 0; s < selects.length; s++) {
-            const opt = document.createElement('option');
-            opt.value = String(idx);
-            opt.textContent = label;
-            if (idx === chIdx) opt.selected = true;
-            (currentGroups[s] || frags[s]).appendChild(opt);
-          }
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = getQuickJumpLabel(book, metaList, meta, idx, ruleWin, ruledLabels);
+          if (idx === chIdx) opt.selected = true;
+          (currentGroup || frag).appendChild(opt);
+          optionsByIdx.set(idx, opt);
         }
+        sel.innerHTML = '';
+        sel.appendChild(frag);
+        sel.value = String(chIdx);
+        quickJumpState.set(sel, {
+          bookId: book.id,
+          sig,
+          optionsByIdx,
+          chIdx,
+          ruleStart: ruleWin.ruleStart,
+          ruleEnd: ruleWin.ruleEnd
+        });
+      }
 
-        for (let s = 0; s < selects.length; s++) {
-          selects[s].innerHTML = '';
-          selects[s].appendChild(frags[s]);
+      function renderQuickJump(book, chIdx, compiledRulesOpt, precomputedLabelsOpt) {
+        if (el.chapterQuickJump) {
+          syncQuickJumpSelect(el.chapterQuickJump, book, chIdx, compiledRulesOpt, precomputedLabelsOpt);
+        }
+        if (el.qnavChapterSelect) {
+          if (el.readerQuickNav && el.readerQuickNav.classList.contains('is-visible')) {
+            syncQuickJumpSelect(el.qnavChapterSelect, book, chIdx, compiledRulesOpt, precomputedLabelsOpt);
+            State.qnavSelectDirty = false;
+          } else {
+            State.qnavSelectDirty = true;
+          }
         }
       }
 
@@ -4317,13 +4404,12 @@ ${spineItems.join('\n')}
 
       function getChapterFingerprint(ch) {
         const titleNorm = normalizeFingerprintText(ch && ch.title);
-        const leadNorm = (ch && typeof ch.leadNorm === 'string')
-          ? ch.leadNorm
-          : normalizeLeadFromParagraphs(ch && ch.paragraphs);
+        const { hash: leadHash, len: leadLen } = getChapterLeadInfo(ch);
         return {
           titleNorm,
-          leadNorm,
-          combined: `${titleNorm}||${leadNorm}`
+          leadHash,
+          leadLen,
+          combined: `${titleNorm}||${leadHash}`
         };
       }
 
@@ -4350,8 +4436,8 @@ ${spineItems.join('\n')}
         const newByLead = new Map();
         const newByUniqueTitle = new Map();
         newFps.forEach((fp, idx) => {
-          if (fp.leadNorm.length >= 20 && !newByCombined.has(fp.combined)) newByCombined.set(fp.combined, idx);
-          if (fp.leadNorm.length >= 36 && !newByLead.has(fp.leadNorm)) newByLead.set(fp.leadNorm, idx);
+          if (fp.leadLen >= 20 && fp.leadHash && !newByCombined.has(fp.combined)) newByCombined.set(fp.combined, idx);
+          if (fp.leadLen >= 36 && fp.leadHash && !newByLead.has(fp.leadHash)) newByLead.set(fp.leadHash, idx);
           if (fp.titleNorm && newTitleCounts.get(fp.titleNorm) === 1) newByUniqueTitle.set(fp.titleNorm, idx);
         });
 
@@ -4360,10 +4446,10 @@ ${spineItems.join('\n')}
         const usedNew = new Set();
         oldFps.forEach((fp, oldIdx) => {
           let matchIdx = -1;
-          if (fp.leadNorm.length >= 20 && newByCombined.has(fp.combined)) {
+          if (fp.leadLen >= 20 && fp.leadHash && newByCombined.has(fp.combined)) {
             matchIdx = newByCombined.get(fp.combined);
-          } else if (fp.leadNorm.length >= 36 && newByLead.has(fp.leadNorm)) {
-            matchIdx = newByLead.get(fp.leadNorm);
+          } else if (fp.leadLen >= 36 && fp.leadHash && newByLead.has(fp.leadHash)) {
+            matchIdx = newByLead.get(fp.leadHash);
           } else if (
             fp.titleNorm &&
             oldTitleCounts.get(fp.titleNorm) === 1 &&
@@ -4400,8 +4486,8 @@ ${spineItems.join('\n')}
         }
 
         // Duplicate detection for Append New Chapters
-        const oldCombinedSet = new Set(oldFps.filter((fp) => fp.leadNorm.length >= 20).map((fp) => fp.combined));
-        const oldLeadSet = new Set(oldFps.filter((fp) => fp.leadNorm.length >= 36).map((fp) => fp.leadNorm));
+        const oldCombinedSet = new Set(oldFps.filter((fp) => fp.leadLen >= 20 && fp.leadHash).map((fp) => fp.combined));
+        const oldLeadSet = new Set(oldFps.filter((fp) => fp.leadLen >= 36 && fp.leadHash).map((fp) => fp.leadHash));
         const oldTitleSet = new Set(oldFps.filter((fp) => fp.titleNorm && oldTitleCounts.get(fp.titleNorm) === 1).map((fp) => fp.titleNorm));
 
         const chaptersToAppend = [];
@@ -4409,9 +4495,9 @@ ${spineItems.join('\n')}
         newChs.forEach((ch, idx) => {
           const fp = newFps[idx];
           const isDup = (
-            (fp.leadNorm.length >= 20 && oldCombinedSet.has(fp.combined)) ||
-            (fp.leadNorm.length >= 36 && oldLeadSet.has(fp.leadNorm)) ||
-            (fp.titleNorm && oldTitleCounts.get(fp.titleNorm) === 1 && newTitleCounts.get(fp.titleNorm) === 1 && oldTitleSet.has(fp.titleNorm) && !fp.leadNorm) ||
+            (fp.leadLen >= 20 && fp.leadHash && oldCombinedSet.has(fp.combined)) ||
+            (fp.leadLen >= 36 && fp.leadHash && oldLeadSet.has(fp.leadHash)) ||
+            (fp.titleNorm && oldTitleCounts.get(fp.titleNorm) === 1 && newTitleCounts.get(fp.titleNorm) === 1 && oldTitleSet.has(fp.titleNorm) && !fp.leadHash) ||
             (oldToNew.size > 0 && usedNew.has(idx))
           );
           if (isDup) {
@@ -6602,6 +6688,14 @@ ${spineItems.join('\n')}
 
       function showQuickNav() {
         if (State.activeView !== 'reader' || !State.activeBook) return;
+        if (State.qnavSelectDirty && el.qnavChapterSelect) {
+          const chCount = getBookChapterCount(State.activeBook);
+          const chIdx = chCount > 0
+            ? Math.max(0, Math.min(chCount - 1, (State.activeBook.progress && State.activeBook.progress.chapterIndex) || 0))
+            : 0;
+          syncQuickJumpSelect(el.qnavChapterSelect, State.activeBook, chIdx);
+          State.qnavSelectDirty = false;
+        }
         el.readerQuickNav.classList.add('is-visible');
         el.readerQuickNav.setAttribute('aria-hidden', 'false');
         if (el.readerQuickHome) {
