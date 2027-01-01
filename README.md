@@ -1,116 +1,133 @@
-# NReader
+# NReader — Your Books, Your Rules.
 
-**A lightweight, zero-backend, local-first `.epub` and `.txt` novel reader and live editor for PC, Mac, Android, and iPhone.**
+A lightweight, zero-backend, local-first ebook reader. No accounts. No tracking. No ads. No subscriptions. 100% free.
 
-**[Open Live App (Free PWA)](https://demonic-arror.github.io/nreader/)** · Created by **Demonic-arror** · Licensed under the [MIT License](LICENSE)
+**[Open Web App](https://demonic-arror.github.io/nreader/)** · **[Download APK / Windows EXE](https://github.com/Demonic-arror/nreader/releases)** · **[GitHub](https://github.com/Demonic-arror/nreader)** · MIT License
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/library-home.jpg" width="220" alt="Library Home with custom sections, poster covers, and unread badges" /><br />
+      <sub><strong>Library Home</strong><br />Custom sections, swipeable tabs, poster covers, unread badges</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/library-menu.jpg" width="220" alt="Quick cover menu" /><br />
+      <sub><strong>Quick Cover Menu (<code>⋮</code>)</strong><br />Read, details, move section, update, cover, edit, remove</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/novel-chapters.jpg" width="220" alt="Novel Detail and Chapters list" /><br />
+      <sub><strong>Novel Detail &amp; Chapters</strong><br /><code>VOLUME 1</code> headers, <code>Go #</code> jump, Update / Append</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/live-word-rules.jpg" width="220" alt="Live Word Rules editor" /><br />
+      <sub><strong>Live Word Rules</strong><br /><code>Lao Lu / Lu Jin / Old Lu → Gu Chen</code>, Smart Guard</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/settings.jpg" width="220" alt="Compact Settings and Backup sheet" /><br />
+      <sub><strong>Compact Settings &amp; Backup</strong><br /><code>Display</code> / <code>Editing</code> tabs, <code>Font Type</code>, <code>.zip</code> backup</sub>
+    </td>
+    <td align="center" valign="top">&nbsp;</td>
+  </tr>
+</table>
 
 ---
 
 ## Why NReader?
 
-Machine-translated and web novels often have inconsistent character names, awkward phrasing, or unwanted filler paragraphs. **NReader** lets you fix them **live as you read**—without permanently modifying your original book files—and export a clean updated `.epub` or `.txt` whenever you're ready.
+If you read webnovels or MTLs, you know the pain: one character has four different translated names, a bad phrase shows up 200 times, filler paragraphs break the flow, or you finish chapter 800 and download a fresh file that wipes your spot.
 
-Everything runs locally in your browser with minimal RAM usage. **No accounts. No tracking. No ads. 100% free.**
-
----
-
-## Complete Feature List
-
-### Library Homepage (Poster Grid)
-- **Bookshelf-first launch:** Opens straight to a clean portrait-cover grid (**3 columns on iPhone**, up to **6 columns on desktop**).
-- **Search & sort:** Filter novels by **title, author, or genre**; sort by **Recent**, **A–Z**, **Progress**, or **Chapters**.
-- **At-a-glance badges:** Top-right remaining chapters badge (or green **`DONE`** when finished), optional **`FULL`** tag for completed novels, and a bottom progress strip showing **`current / total`** chapters.
-- **Quick actions menu (`⋮`):** Continue/Start Reading, Novel Details, **Update EPUB / TXT**, Change Cover, Edit Info, or Remove Novel.
-- **Multi-file import:** Tap **Import** or drag and drop one or more `.epub` / `.txt` files right onto the Library page.
-- **Quick resume pill:** Jump straight back into your last-read chapter with one tap.
-
-### Novel Detail Page
-- Opens when you tap any cover in the Library.
-- Displays **centered cover art** (tap to change), title, author, multi-genre tags, status (`Ongoing` / `Completed` / `Hiatus`), chapter count, and format badge.
-- **Three underline tabs:**
-  - **`Info`** — reading progress bar, editable **description / synopsis**, and quick stats (Chapters, Word Rules, Edited Paras).
-  - **`Chapters`** — scrollable chapter list marking `CURRENT` and `READ`, plus **`Update / Append Chapters (.epub / .txt)`**; tap any chapter to jump straight into reading.
-  - **`Rules`** — preview of both **`THIS NOVEL`** and **`ALL NOVELS`** rules active on that book.
-- **Sticky bottom action bar** (iPhone safe-area aware): **`Cover`** · **`Read` / `Continue Reading`** · **`Update`** · **`Edit Info`**.
-- **Edit Novel Info modal:** Edit title, author, genre, status, and description/synopsis anytime.
-
-### Automatic EPUB Covers & Custom Cover Picker
-- **Automatic extraction on import:** Detects embedded covers using a 4-step fallback:
-  1. EPUB 3 manifest `properties="cover-image"`
-  2. EPUB 2 `<meta name="cover" content="...">`
-  3. Cover XHTML page (`cover.xhtml`, `titlepage.xhtml`, or first spine item) containing `<img>` or `<svg><image>`
-  4. Any image named `cover.*` inside the archive
-- **Auto-backfill:** Existing imported EPUBs without a cover automatically extract theirs once on load (respects manual overrides).
-- **Full metadata extraction:** Pulls `<dc:title>`, `<dc:creator>`, safely stripped `<dc:description>`, and multiple `<dc:subject>` genres.
-- **Customizable covers (`Change Cover`):**
-  - **No Background** — clean transparent minimal cover with dashed hairline outline
-  - **Upload Image** — pick any photo from your phone or PC (auto-resized on-device via `<canvas>` to max `360×540` JPEG for low RAM and fast offline loading)
-  - **Optional solid color swatches** — 6 muted reading-friendly presets
-  - **Use EPUB Cover** — restore the original embedded cover with one tap
-
-### Update & Append Chapters (Without Losing Progress or Rules)
-- **Two smart update modes** (via Library **`⋮` → Update EPUB / TXT**, Novel Detail **`Update`**, or importing a duplicate title):
-  - **Replace & Sync (Full File):** Replace a 10-chapter book with a 15-chapter version while keeping your **reading spot**, **`This Novel Only`** & **`All Novels`** rules, paragraph edits/deletions, cover, and metadata.
-  - **Append New Chapters (Partial File):** Download only **Ch 11–15** and append them directly onto **Ch 1–10** without touching earlier chapters.
-- **Chapter-fingerprint matching:** Matches chapters by title + opening paragraph text to remap reading progress and paragraph edits if a Prologue/Intro shifted chapter numbers, and skips overlapping duplicates automatically (e.g., downloading Ch 9–15 onto Ch 1–10 only adds Ch 11–15).
-- **Copy Rules from Book:** Copy another novel's `This Novel Only` rules into the current novel from the Rules drawer (duplicates skipped).
-
-### Quick Double-Tap Chapter Navigation & Chapter Titles
-- **Double-tap anywhere on the reading screen** (touch on iPhone/Android or mouse double-click on PC) to slide up a floating bottom bar with **`← Previous`**, **`Jump`**, **`Next →`**, and the **current chapter name**.
-- **Auto-hides after 3 seconds** (pauses while interacting with the bar or `Jump` picker; double-tap again to dismiss immediately; ignores buttons, links, active text selections, and **Edit Paragraphs** mode).
-- **Chapter names everywhere:** Both the **`Jump` index dropdown** and the **bottom navigation bars** show clean **`Ch X — Chapter Name`** labels (with active word rules applied and duplicate `"Chapter X:"` prefixes removed).
-
-### Exact Reading Progress Save & Resume
-- Saves **chapter index**, **exact paragraph index**, and **scroll ratio** automatically while reading (debounced on scroll + immediate save on `visibilitychange`, `pagehide`, switching novels, or opening Library — reliable on iOS Safari).
-- Reopening any novel lands right on the exact paragraph you left off, even after changing font size or switching devices.
-- Library progress bars and sorting calculate true percentage across chapters and in-chapter scroll position.
-
-### Sliding-Window Live Engine
-- Keeps original chapters untouched and applies paragraph edits/deletions + word rules non-destructively.
-- Opening or jumping to Chapter `N` processes **Chapter `N` immediately** and pre-caches **`N+1` and `N+2`** in the background.
-- Cache keys track both per-novel `rulesVersion`, library-wide `globalRulesVersion`, and per-chapter edit timestamps so revisiting unchanged chapters is instant.
-
-### Live Word Rules (`This Novel Only` / `All Novels`)
-- **Multiple variations per rule (`+ Variation`):** Match multiple spellings/forms (matched longest-first) and replace them all at once.
-- **Whole word & Match case** flags.
-- **Smart Guard:** Prevents double-replacement (e.g., changing `Nihit` → `Nihit San` won't turn an existing `"Nihit san"` into `"Nihit san san"`).
-- **Clickable replaced words:** Tap any replaced word while reading to edit that exact rule—even when highlights are turned off.
-- **Scope toggle switch (`This Novel Only` ↔ `All Novels`):**
-  - **OFF (`This Novel Only`):** Applies only to the current novel.
-  - **ON (`All Novels`):** Applies across every novel in your library (stored separately in `nreader_global_rules_v1` and merged automatically, with per-novel rules taking priority).
-  - Switch any existing rule between scopes anytime; badges clearly mark **`THIS NOVEL`** vs **`ALL NOVELS`**.
-
-### Full Paragraph Editing & Non-Destructive Delete
-- Clean, distraction-free reading by default (edit icons hidden).
-- Toggle **Edit Paragraphs: ON/OFF** in Settings (gear icon) to tap any paragraph to rewrite or remove it.
-- **Delete Paragraph:** Non-destructive red **`Delete`** button inside the paragraph editor:
-  - Hidden completely while reading cleanly (no blank gap).
-  - Shows a compact **`Paragraph X deleted` + `Restore`** placeholder while **Edit Paragraphs: ON** so you can undo anytime.
-  - Omitted cleanly on `.epub` and `.txt` export.
-- Already-edited paragraphs (marked with a subtle left accent border) can be tapped anytime to edit or reset to original.
-
-### Themes, Typography & Mobile Ergonomics
-- **Settings gear icon** in both Library and Reader top bars.
-- **Context-aware Settings:** Shows only display/theme options on Library & Detail screens; shows **Edit Novel** tools when reading.
-- **iOS modal scroll & touch lock:** Prevents accidentally scrolling or tapping background novels/banners while Settings or any modal/drawer is open (`body.modal-open`, `pointer-events: none`, backdrop `touchmove` lock, `overscroll-behavior: contain`, `max-h-[85dvh]`, safe-area padding).
-- **Themes:** Light, Sepia, Dark, plus **custom hex background input** (e.g. `000` for pure black) with automatic surface, text, border, and accent contrast.
-- **Fonts:** Book Serif, Palatino, Clean Sans, Nunito, Monospace.
-- **Live slider preview:** Font Size (`14px`–`28px`) and Line Height (`1.3`–`2.3`) fade the modal temporarily so you can see the novel text behind it while adjusting.
-- **Bottom replace bar on text select:** Docked at the bottom to avoid overlapping iOS Safari's native Copy / Look Up / Translate menu.
-- **Keyboard shortcuts:** Left/Right arrow keys navigate chapters while reading; `Escape` closes Settings.
-
-### Export, Cross-Device Backup & Offline PWA
-- **Download Updated `.EPUB`:** Patches original EPUB XHTML text nodes safely in-place (preserving structure and removing deleted paragraphs), or builds a clean EPUB 3 from `.txt`.
-- **Download Updated `.TXT`:** Clean plain UTF-8 export with all rules, paragraph edits, and deletions applied.
-- **Backup Content (Full Library Transfer — Settings):** Export your **entire library** (every book, all chapters, covers, progress, `This Novel Only` & `All Novels` rules, paragraph edits/deletions, and display settings) as one compressed `.zip` file to move seamlessly between **iOS, Android, and PC**. Restore with **`Merge with Library`** *(default)* or **`Replace Whole Library`** — also supports legacy single-book `.json` backups.
-- **Sync Backup (`.JSON`):** Move per-novel `rules`, library-wide `globalRules`, `paragraphEdits` (including deletions), `progress`, `cover`, metadata (`genre`, `status`, `description`), and `readerPrefs` between PC, Mac, Android, and iPhone. Backward-compatible with legacy `NovelLive` backup files.
-- **Installable PWA:** Includes `manifest.json`, icons (`180`, `192`, `512`), iOS standalone meta tags, and a lightweight Service Worker (`sw.js`) for offline shell caching on HTTPS / `localhost`.
+I built **NReader** to fix all of that right while you're reading. Your original chapters stay untouched underneath, rules and edits apply live on top, and everything lives locally on your phone or PC. No server to pay for, no login wall, no cloud syncing surprises.
 
 ---
 
-## Run Locally
+## Key Features
 
-Open `index.html` directly in Chrome/Safari, or serve the folder locally:
+### Library & Organization
+- **Poster-cover bookshelf:** Opens straight to your library (3 columns on mobile, up to 6 on desktop) with search (title, author, genre), sorting (recent, title, progress, chapters), unread counts, `FULL` / `DONE` tags, and drag-and-drop multi-file `.epub` / `.txt` import.
+- **Custom sections:** Organize novels into your own named tabs and swipe left/right between them. The default `All` tab acts as an exclusive bucket for uncategorized books, so sorted novels stay neatly in their own section.
+- **Customizable heading:** Tap the library heading (defaults to `NReader`) to rename it to whatever you like.
+- **Quick cover menu (`⋮`):** Jump into reading, open details, move between sections, update/append chapters, change cover, edit info, or remove a novel.
+
+### Reading & Navigation
+- **Double-tap quick-nav:** Double-tap anywhere while reading (touch or mouse) to bring up the bottom chapter bar and the floating **top-right `Home` pill** (safe-area aware). Auto-hides after 3 seconds and pauses while you interact with it.
+- **Exact progress resume:** Remembers your chapter, paragraph, and scroll position (flushed on scroll debounce plus `visibilitychange` / `pagehide`), so closing Safari or switching apps doesn't throw you back to the top.
+- **Smart chapter cleanup & volume dividers:** Cleans up noisy labels (`Ch X — Name`) and keeps volume divider headers organized inside the chapter list and dropdown.
+- **Windowed chapter index + full quick-jump:** Chapter lists render a fast `[N-20..N+30]` window with a `Go to #` jump input. The quick-jump `<select>` stays full-length and updates in place on chapter turns (no full DOM rebuild), while the double-tap picker stays lazy until opened.
+- **Compact Settings sheet:** Splits into **`Display`** and **`Editing`** tabs when reading, and keeps **`Backup Content`** on Home. Pick **Light**, **Sepia**, **Dark**, or any **custom hex background**, 5 bundled **Font Type** options (Book Serif, Palatino, Clean Sans, Nunito, Monospace), font size (`14px`–`28px`), and line height (`1.3`–`2.3`) with live transparent preview.
+
+### Live Word Rules
+- **Multi-variation matching (`+ Variation`):** Catch alternate spellings (`Lao Lu`, `Lu Jin`, `Old Lu`) and replace them with one rule, matched longest-first.
+- **Whole word & Match case** toggles.
+- **Smart Guard:** Stops double-replacements so `Nihit → Nihit San` won't turn an existing `Nihit san` into `Nihit san san`.
+- **Two scopes:** Keep a rule on **`This Novel Only`** or flip it to **`All Novels`** to share it across your whole library. Per-novel rules take priority.
+- **Copy from Book:** Pull another novel's rules straight into the current book (duplicates skipped).
+- **Tap to edit:** Replaced words stay clickable even when highlights are off. Select text while reading to open the bottom replace bar without fighting iOS Safari's native Copy menu.
+
+### Non-Destructive Paragraph Editing
+- Clean reading by default—no cluttered edit icons.
+- Turn on **`Edit Paragraphs`** in Settings → `Editing` to tap any paragraph and rewrite, reset, or delete it.
+- Deleted paragraphs disappear completely during normal reading (no awkward empty gap) and show a compact restore row while editing is on.
+
+### Covers & Metadata
+- **Auto EPUB covers & metadata:** Pulls embedded covers, author, synopsis (`<dc:description>` stripped safely via `DOMParser`), and multi-genre `<dc:subject>` tags on import.
+- **Custom covers:** Pick **No Background**, **Upload Image** (resized on-device to max `360×540` JPEG), or one of 6 solid color swatches.
+- **Safe deletion warning:** Original EPUB buffers aren't kept in storage to save RAM and disk. If you remove or replace a cover that originally came from an EPUB (`origin === 'epub'`), NReader warns you first that it will be permanently deleted. *(Custom/color covers remove without nagging.)*
+
+### Update / Append Without Losing Progress
+- Replace a book with a newer full file or append a partial file containing only new chapters.
+- Matches chapters by title + a compact 8-char opening-paragraph hash (`leadHash`), remapping reading progress and paragraph edits if a prologue shifted chapter numbers, and skipping overlapping duplicates automatically.
+- Compatible with older `v1.5.0` books still holding full opening text—they shrink automatically on next save.
+
+### Export & Full Library Backup
+- **`.epub` export:** Rebuilds a clean EPUB 3 containing your current cover, metadata, applied word rules, paragraph edits, and deletions. *(Honest note: because raw EPUB files aren't stored after import, original inline EPUB images, custom CSS, and footnotes aren't carried over into rebuilt exports.)*
+- **`.txt` export:** Plain UTF-8 text with all rules, edits, and deletions applied.
+- **Full `.zip` Backup Content:** Export your whole library—books, chapters, covers, progress, rules, edits, sections, and display settings—into one compressed `.zip` (per-book JSON inside to stay light on iOS Safari). Restore with **`Merge`** or **`Replace`**, or import legacy single-book `.json` backups.
+
+---
+
+## Scale & Performance Benchmark (`v1.5.1`)
+
+Built for big webnovel libraries, not just 20-chapter short stories.
+
+**Test scenario:** `30` novels × `3,000` chapters × `50` paragraphs × `1,000` words = **`90,000` chapters / `90M` words / `~540 MB` raw text**.
+
+| Metric | `v1.5.1` Value | Notes |
+|---|---|---|
+| Web PWA shell (raw) | **`0.55 MB`** (`575,915 B`) | Exact total of app files & bundled `vendor/` |
+| Web PWA shell (gzip) | **`~0.17 MB`** | Zero external CDN calls |
+| Android APK | **`3.77 MB`** (`3,951,532 B`) | Exact release asset size |
+| Windows EXE | **`1.92 MB`** (`2,012,827 B`) | Exact release asset size (WebView2 installer) |
+| Idle runtime RAM (*est.*) | **~30–60 MB** | Lazy `v2` IndexedDB keeps only slim metadata + active chapter window |
+| On-disk library size (*est.*) | **~550–700 MB** | Raw text + slim `chapterMeta` (`leadHash`) + covers; no raw EPUB blobs |
+| Cold boot to Library (*est.*) | **~0.2–0.6 s** | Reads slim `books` store only—zero chapter text loaded at startup |
+| Chapter turn `N → N+1` (*est.*) | **~5–25 ms** | Sliding window (`N+1`/`N+2` cached), in-place quick-jump patch |
+
+**iOS Safari & storage notes:**
+- Browsers on iPhone/iPad can evict IndexedDB data if storage runs very low or a site goes unused for a long time (installing to Home Screen helps, though it's still good practice not to treat a browser as your only copy).
+- Use **Settings → Backup Content** to keep a periodic `.zip` backup—export reads one book at a time and restoring writes sequentially.
+
+---
+
+## Get It Free (All Platforms)
+
+### Web / PWA (iPhone, Android, Windows, Mac)
+Open **[https://demonic-arror.github.io/nreader/](https://demonic-arror.github.io/nreader/)** and install it locally:
+- **iPhone / iPad (Safari):** **Share** → **Add to Home Screen** → **Add**
+- **Android (Chrome / Edge):** **⋮ Menu** → **Install app** (or **Add to Home screen**)
+- **Windows / Mac (Chrome / Edge):** Click the **Install** icon in the address bar
+
+### Direct Installers (GitHub Releases)
+- **Android (`NReader-android.apk`):** Built via Capacitor in [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) — grab the latest from [Releases](https://github.com/Demonic-arror/nreader/releases).
+- **Windows PC (`NReader-windows-setup.exe`):** Built via Tauri v2 in [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) — grab the latest from [Releases](https://github.com/Demonic-arror/nreader/releases).
+
+### Run Locally
+Open `index.html` directly, or serve the folder locally:
 
 ```bash
 python -m http.server 8000
@@ -122,21 +139,7 @@ Or with Node:
 npm run dev
 ```
 
-Then visit `http://localhost:8000` (or `http://<your-PC-IP>:8000` on the same Wi-Fi).
-
----
-
-## Install as an App ($0 Free — All Platforms)
-
-### Web / PWA (iPhone, Android, Windows, Mac)
-Open **[https://demonic-arror.github.io/nreader/](https://demonic-arror.github.io/nreader/)** (or `localhost` when running locally):
-- **iPhone / iPad (Safari):** **Share** → **Add to Home Screen** → **Add** *(100% free & offline)*
-- **Android (Chrome / Edge):** **⋮ Menu** → **Install app** (or **Add to Home screen**)
-- **Windows / Mac (Chrome / Edge):** Click the **Install** icon in the address bar
-
-### Direct Installers (GitHub Releases — $0)
-- **Android (`NReader-android.apk`):** Built automatically via **Capacitor** in [GitHub Actions](.github/workflows/build-android.yml) — download from [Releases](https://github.com/Demonic-arror/nreader/releases).
-- **Windows PC (`NReader-windows-setup.exe`):** Built automatically via **Tauri v2** in [GitHub Actions](.github/workflows/build-windows.yml) — lightweight WebView2 installer, download from [Releases](https://github.com/Demonic-arror/nreader/releases).
+Then visit `http://localhost:8000`.
 
 ---
 
@@ -144,38 +147,40 @@ Open **[https://demonic-arror.github.io/nreader/](https://demonic-arror.github.i
 
 ```text
 nreader/
-├── index.html        # Complete single-file reader, library, editor & parsers
-├── manifest.json     # PWA manifest (standalone mode, icons, theme)
-├── sw.js             # Lightweight Service Worker for offline caching
-├── icons/            # App icons (180×180, 192×192, 512×512)
-├── package.json      # Project metadata & local dev script
-├── AGENTS.md         # Architecture context for AI coding assistants
-├── CONTRIBUTING.md   # Contribution guidelines
-├── SECURITY.md       # Privacy & vulnerability reporting policy
-└── LICENSE           # MIT License
+├── index.html          # Single-file reader, library, live editor & parsers
+├── manifest.json       # PWA manifest (standalone mode, icons, theme)
+├── sw.js               # Service Worker for offline shell caching
+├── icons/              # App icons (180×180, 192×192, 512×512)
+├── vendor/             # Offline bundled deps (tailwind.css, jszip.min.js, nunito.css, nunito-400.woff2)
+├── docs/screenshots/   # Real app screenshots used in this README
+├── package.json        # Version metadata & local dev script
+├── AGENTS.md           # Project context & architecture notes
+├── CONTRIBUTING.md     # Contribution guidelines
+├── SECURITY.md         # Privacy & security reporting policy
+└── LICENSE             # MIT License
 ```
 
 ---
 
-## Privacy & Security
+## Privacy & Data
 
-- Zero backend, zero analytics, zero external telemetry.
-- All imported books, covers, rules, edits, and progress stay strictly inside your browser's `IndexedDB` (`NovelLiveDB_v1`, legacy key kept for compatibility) and `localStorage` (`novellive_prefs_v1`, `nreader_global_rules_v1`).
-- Imported `.epub` descriptions are stripped of HTML tags safely via `DOMParser`, and uploaded/extracted cover images are decoded and re-encoded via `<canvas>` to JPEG.
-- External resources: **None!** Tailwind CSS (`v3.4.17`), `JSZip` (`v3.10.1`), and `Nunito` font are all bundled locally inside `vendor/` so NReader runs **100% offline** with zero third-party network requests.
+- Zero backend, zero analytics, zero ads, zero telemetry.
+- Everything stays in your browser's **`IndexedDB`** (`NovelLiveDB_v1`, schema `v2` — legacy DB name kept so existing libraries upgrade cleanly) and **`localStorage`** (`novellive_prefs_v1`, `nreader_global_rules_v1`, `nreader_sections_v1`).
+- Tailwind CSS (`v3.4.17`), `JSZip` (`v3.10.1`), and the `Nunito` variable font (`nunito-400.woff2`, weights `400–700`) are bundled locally in `vendor/`—zero external requests.
+- EPUB descriptions are stripped safely via `DOMParser`, and covers are re-encoded on-device via `<canvas>` to JPEG.
 
-See [SECURITY.md](SECURITY.md) for reporting security issues.
-
----
-
-## Contributing
-
-Pull requests and issue reports are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-Released under the [MIT License](LICENSE).
+See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ---
 
-**Made by [Demonic-arror](https://github.com/Demonic-arror)**
+## Feedback & Contributing
+
+Bug reports, feature ideas, and pull requests are welcome on [GitHub Issues](https://github.com/Demonic-arror/nreader/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+
+## Free & Open Source (License)
+
+Released under the [MIT License](LICENSE). Use it, fork it, tweak it, share it.
+
+---
+
+**NReader — Read it. Edit it. Organize it. Make it yours.**
